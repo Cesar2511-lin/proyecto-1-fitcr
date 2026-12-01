@@ -1,3 +1,4 @@
+using System.Globalization;
 using FitCR.Data;
 using FitCR.Models;
 using FitCR.Strategies;
@@ -88,5 +89,42 @@ public class RutinaController
             _repositorio.GuardarUsuario(usuario);
         }
         return eliminado;
+    }
+
+    /// <summary>
+    /// Registra la ejecucion real de una sesion adaptada por el miembro (series, reps y pesos efectivamente levantados)
+    /// actualizando su historial fisico para los calculos del panel principal.
+    /// </summary>
+    public (bool Exito, string Mensaje, Asistencia? Sesion) RegistrarEntrenamientoReal(
+        UsuarioBasico usuario,
+        IEnumerable<Ejercicio> ejerciciosEjecutados,
+        int minutosEntrenados = 60)
+    {
+        var ejecutados = ejerciciosEjecutados.Where(e => e.Series > 0 && e.Repeticiones > 0 && e.PesoKg >= 0).ToList();
+        if (ejecutados.Count == 0)
+        {
+            return (false, "Debe registrar al menos un ejercicio con series y repeticiones validas.", null);
+        }
+
+        if (minutosEntrenados <= 0 || minutosEntrenados > 300)
+        {
+            return (false, "La duracion de la sesion debe ubicarse entre 1 y 300 minutos.", null);
+        }
+
+        var tonelajeReal = Math.Round(ejecutados.Sum(e => e.VolumenLevantadoKg), 1);
+        var caloriasReales = Math.Max(80, (int)Math.Round(minutosEntrenados * 6.5 + ejecutados.Sum(e => e.Series) * 5.0));
+
+        var asistencia = new Asistencia
+        {
+            Fecha = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            MinutosEntrenamiento = minutosEntrenados,
+            CaloriasQuemadas = caloriasReales,
+            VolumenLevantadoKg = tonelajeReal
+        };
+
+        usuario.HistorialAsistencias.Add(asistencia);
+        _repositorio.GuardarUsuario(usuario);
+
+        return (true, $"Entrenamiento registrado: {tonelajeReal:N0} kg de tonelaje real y {caloriasReales} kcal en {minutosEntrenados} min.", asistencia);
     }
 }

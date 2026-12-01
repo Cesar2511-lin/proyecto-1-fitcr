@@ -44,51 +44,54 @@ else
         </div>
     }
 
-    <div class="card">
-        <div class="actions-row" style="justify-content: space-between;">
-            <h3>Reportes Top 10 por Rango de Fechas</h3>
-            <div class="actions-row">
-                <label>Desde:</label><input type="date" @bind="_inicio" />
-                <label>Hasta:</label><input type="date" @bind="_fin" />
+    @if (Sesion.EsAdministrador || Sesion.EsEntrenador)
+    {
+        <div class="card">
+            <div class="actions-row" style="justify-content: space-between;">
+                <h3>Reportes Top 10 por Rango de Fechas (Solo Administracion / Entrenadores)</h3>
+                <div class="actions-row">
+                    <label>Desde:</label><input type="date" @bind="_inicio" />
+                    <label>Hasta:</label><input type="date" @bind="_fin" />
+                </div>
             </div>
-        </div>
 
-        @if (!topVisitantes.EsValido)
-        {
-            <div class="alert alert-error mt-2">@topVisitantes.Mensaje</div>
-        }
-        else
-        {
-            <div class="grid-2 mt-3">
-                <div>
-                    <h4>Top 10 Mas Visitantes</h4>
-                    <table>
-                        <thead><tr><th>#</th><th>Miembro</th><th>Visitas</th><th>Calorias</th></tr></thead>
-                        <tbody>
-                            @{ int pos1 = 1; }
-                            @foreach (var r in topVisitantes.Reporte)
-                            {
-                                <tr><td>@(pos1++)</td><td>@r.NombreCompleto</td><td><strong>@r.CantidadVisitas</strong></td><td>@r.CaloriasPeriodo kcal</td></tr>
-                            }
-                        </tbody>
-                    </table>
+            @if (!topVisitantes.EsValido)
+            {
+                <div class="alert alert-error mt-2">@topVisitantes.Mensaje</div>
+            }
+            else
+            {
+                <div class="grid-2 mt-3">
+                    <div>
+                        <h4>Top 10 Mas Visitantes</h4>
+                        <table>
+                            <thead><tr><th>#</th><th>Miembro</th><th>Visitas</th><th>Calorias</th></tr></thead>
+                            <tbody>
+                                @{ int pos1 = 1; }
+                                @foreach (var r in topVisitantes.Reporte)
+                                {
+                                    <tr><td>@(pos1++)</td><td>@r.NombreCompleto</td><td><strong>@r.CantidadVisitas</strong></td><td>@r.CaloriasPeriodo kcal</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <h4>Top 10 Ausentes / Menor Asistencia</h4>
+                        <table>
+                            <thead><tr><th>#</th><th>Miembro</th><th>Visitas</th><th>Dias Inactivo</th></tr></thead>
+                            <tbody>
+                                @{ int pos2 = 1; }
+                                @foreach (var r in topAusentes.Reporte)
+                                {
+                                    <tr><td>@(pos2++)</td><td>@r.NombreCompleto</td><td>@r.CantidadVisitas</td><td><strong>@r.DiasInactivo d</strong></td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-                <div>
-                    <h4>Top 10 Ausentes / Menor Asistencia</h4>
-                    <table>
-                        <thead><tr><th>#</th><th>Miembro</th><th>Visitas</th><th>Dias Inactivo</th></tr></thead>
-                        <tbody>
-                            @{ int pos2 = 1; }
-                            @foreach (var r in topAusentes.Reporte)
-                            {
-                                <tr><td>@(pos2++)</td><td>@r.NombreCompleto</td><td>@r.CantidadVisitas</td><td><strong>@r.DiasInactivo d</strong></td></tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        }
-    </div>
+            }
+        </div>
+    }
 }
 
 @code {

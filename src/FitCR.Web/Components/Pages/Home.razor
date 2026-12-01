@@ -126,8 +126,10 @@ else if (Sesion.MiembroActivo != null)
                 </span>
             </div>
             <div class="actions-row">
-                <input type="date" @bind="_fechaInicio" />
-                <input type="date" @bind="_fechaFin" />
+                <label class="muted"><strong>Desde:</strong></label>
+                <input type="date" @bind="_fechaInicio" title="Fecha inicio del filtro de estadisticas" />
+                <label class="muted"><strong>Hasta:</strong></label>
+                <input type="date" @bind="_fechaFin" title="Fecha fin del filtro de estadisticas" />
                 <button class="btn btn-success btn-sm" @onclick="RegistrarAsistenciaHoy">Registrar Asistencia Hoy</button>
             </div>
         </div>
@@ -144,9 +146,9 @@ else if (Sesion.MiembroActivo != null)
             <div class="kpi-sub">Meta: @miembro.FrecuenciaSemanalObjetivo dias/sem</div>
         </div>
         <div class="kpi-card green">
-            <div class="kpi-title">Volumen Real Levantado</div>
+            <div class="kpi-title">Tonelaje Real Levantado</div>
             <div class="kpi-value">@metricas.VolumenTotalLevantadoKg.ToString("N0") kg</div>
-            <div class="kpi-sub">Programado en rutinas: @metricas.VolumenProgramadoKg.ToString("N0") kg</div>
+            <div class="kpi-sub">Suma real (Series x Reps x Peso). Plan semanal: @metricas.VolumenProgramadoKg.ToString("N0") kg</div>
         </div>
         <div class="kpi-card amber">
             <div class="kpi-title">Calorias Quemadas</div>

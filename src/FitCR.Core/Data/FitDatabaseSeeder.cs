@@ -144,7 +144,14 @@ public static class FitDatabaseSeeder
         };
 
         var entrenadoresPersonales = new[] { entPer1, entPer2, entPer3 };
-        var dias = new[] { "Lunes", "Martes", "Miercoles", "Jueves", "Viernes" };
+        var enfoquesDia = new (string Dia, string Enfoque, (string Nombre, int Series, int Reps, double FactorPeso, int Descanso, int Cal)[] Ejercicios)[]
+        {
+            ("Lunes", "Pecho y Triceps", new[] { ("Press de banca plano", 4, 10, 0.45, 75, 80), ("Aperturas con mancuernas", 3, 12, 0.20, 60, 55), ("Fondos en paralelas", 3, 12, 0.15, 60, 60) }),
+            ("Martes", "Espalda y Biceps", new[] { ("Jalon al pecho en polea", 4, 10, 0.40, 75, 75), ("Remo sentado en polea", 4, 12, 0.35, 60, 70), ("Curl de biceps con barra", 3, 12, 0.22, 60, 45) }),
+            ("Miercoles", "Piernas y Gluteos", new[] { ("Sentadilla guiada", 4, 10, 0.65, 90, 95), ("Prensa inclinada", 3, 12, 0.80, 90, 90), ("Curl femoral acostado", 3, 12, 0.35, 60, 55) }),
+            ("Jueves", "Hombros y Core", new[] { ("Press militar con mancuernas", 4, 10, 0.25, 75, 65), ("Elevaciones laterales", 3, 15, 0.10, 45, 40), ("Plancha abdominal con lastre", 3, 20, 0.12, 45, 50) }),
+            ("Viernes", "Cuerpo Completo Funcional", new[] { ("Peso muerto con mancuernas", 4, 10, 0.45, 90, 85), ("Zancadas alternas", 3, 14, 0.20, 60, 75), ("Remo ergonomico cardio", 3, 15, 0.25, 45, 95) })
+        };
 
         // 3. 40 Usuarios Basicos con 5 rutinas, asistencias, mediciones, pagos y facturas
         var usuarios = new List<UsuarioBasico>();
@@ -189,16 +196,31 @@ public static class FitDatabaseSeeder
                 entAsignado.ClientesAsignadosIds.Add(usrId);
             }
 
-            // 5 rutinas por miembro
-            var estrategia = FabricaEstrategiasRutina.ObtenerEstrategia(info.Objetivo);
-            for (int r = 0; r < dias.Length; r++)
+            // 5 rutinas diferenciadas por dia y enfoque muscular
+            for (int r = 0; r < enfoquesDia.Length; r++)
             {
-                var rut = estrategia.GenerarRutinaAdaptada(usuario, dias[r], $"Rutina {dias[r]} - {info.Objetivo}");
-                rut.Id = $"RUT-{usrId}-{r + 1}";
-                // Hacer que algunas rutinas venzan pronto para mostrar alertas al entrenador
-                rut.FechaVencimiento = (i % 5 == 0 && r == 0)
-                    ? DateTime.Today.AddDays(3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-                    : DateTime.Today.AddDays(25).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var plan = enfoquesDia[r];
+                var rut = new Rutina
+                {
+                    Id = $"RUT-{usrId}-{r + 1}",
+                    Nombre = $"Rutina {plan.Dia} - {plan.Enfoque}",
+                    DiaSemana = plan.Dia,
+                    Objetivo = info.Objetivo,
+                    DuracionMinutos = 55 + (r % 3) * 5,
+                    FechaAsignacion = DateTime.Today.AddDays(-5).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    FechaVencimiento = (i % 5 == 0 && r == 0)
+                        ? DateTime.Today.AddDays(3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                        : DateTime.Today.AddDays(25).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    Ejercicios = plan.Ejercicios.Select(e => new Ejercicio
+                    {
+                        Nombre = e.Nombre,
+                        Series = e.Series,
+                        Repeticiones = e.Reps,
+                        PesoKg = Math.Round(info.Peso * e.FactorPeso, 1),
+                        DescansoSeg = e.Descanso,
+                        CaloriasEstimadas = e.Cal
+                    }).ToList()
+                };
                 usuario.Rutinas.Add(rut);
             }
 

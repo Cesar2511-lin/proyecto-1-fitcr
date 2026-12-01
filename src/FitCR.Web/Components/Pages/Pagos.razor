@@ -33,6 +33,12 @@ else
                     <option value="Vencido">Vencido</option>
                     <option value="Pagado">Pagado</option>
                 </select>
+                <label class="muted">Metodo:</label>
+                <select @bind="_metodoPago" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px;">
+                    <option>Sinpe Movil</option>
+                    <option>Tarjeta</option>
+                    <option>Efectivo</option>
+                </select>
                 @if (Sesion.EsAdministrador)
                 {
                     <button class="btn btn-warning btn-sm" @onclick="EjecutarAlertas5Dias">Enviar Notificaciones (&lt;= 5 dias)</button>
@@ -90,6 +96,10 @@ else
                                     @if (p.Estado != "Pagado" && Sesion.EsAdministrador)
                                     {
                                         <button class="btn btn-success btn-sm" @onclick="() => CobrarYFacturar(p.Id)">Cobrar y Facturar</button>
+                                    }
+                                    else if (p.Estado != "Pagado" && Sesion.EsMiembro)
+                                    {
+                                        <button class="btn btn-success btn-sm" @onclick="() => CobrarYFacturar(p.Id)">Pagar Mensualidad</button>
                                     }
                                     else if (p.FacturaId != null)
                                     {

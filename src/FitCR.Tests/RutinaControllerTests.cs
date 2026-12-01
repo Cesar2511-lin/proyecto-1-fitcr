@@ -56,5 +56,14 @@ public class RutinaControllerTests
         Assert.True(proximaVencer.EstaProximaAVencer(5));
         Assert.True(ctrl.EliminarRutina(u, "R-1"));
         Assert.False(ctrl.EliminarRutina(u, "INEXISTENTE"));
+
+        var sesionReal = ctrl.RegistrarEntrenamientoReal(u, new[]
+        {
+            new Ejercicio { Nombre = "Sentadilla", Series = 3, Repeticiones = 8, PesoKg = 40 }
+        }, 45);
+        Assert.True(sesionReal.Exito);
+        Assert.Equal(960, sesionReal.Sesion!.VolumenLevantadoKg);
+        Assert.False(ctrl.RegistrarEntrenamientoReal(u, Array.Empty<Ejercicio>(), 45).Exito);
+        Assert.False(ctrl.RegistrarEntrenamientoReal(u, new[] { new Ejercicio { Series = 1, Repeticiones = 1 } }, 0).Exito);
     }
 }
