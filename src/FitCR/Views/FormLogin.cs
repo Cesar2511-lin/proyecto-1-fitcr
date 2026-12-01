@@ -10,8 +10,7 @@ namespace FitCR.Views;
 
 /// <summary>
 /// Formulario de autenticacion y control de acceso por roles.
-/// Permite el ingreso de miembros, entrenadores y administradores,
-/// asi como el acceso directo a la ventana de registro de nuevos usuarios.
+/// Exige cambio y confirmacion de contraseña cuando un usuario ingresa por primera vez con clave temporal.
 /// </summary>
 public class FormLogin : Form
 {
@@ -40,7 +39,6 @@ public class FormLogin : Form
         Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
         BackColor = Color.FromArgb(248, 250, 252);
 
-        // Header Superior Institucional
         var pnlHeader = new Panel
         {
             Dock = DockStyle.Top,
@@ -70,7 +68,6 @@ public class FormLogin : Form
         pnlHeader.Controls.AddRange(new Control[] { lblTitulo, lblSubtitulo });
         Controls.Add(pnlHeader);
 
-        // Contenedor Central
         var pnlCard = new Panel
         {
             Location = new Point(28, 98),
@@ -147,7 +144,6 @@ public class FormLogin : Form
         };
         pnlCard.Controls.AddRange(new Control[] { lblPass, txtContrasena });
 
-        // Boton Iniciar Sesion
         var btnLogin = new Button
         {
             Text = "Ingresar al Sistema",
@@ -162,7 +158,6 @@ public class FormLogin : Form
         btnLogin.Click += (s, e) => IniciarSesion();
         pnlCard.Controls.Add(btnLogin);
 
-        // Separador Visual
         var pnlSep = new Panel
         {
             Location = new Point(18, 235),
@@ -171,7 +166,6 @@ public class FormLogin : Form
         };
         pnlCard.Controls.Add(pnlSep);
 
-        // Selector Rapido de Perfiles por Rol
         var lblDemo = new Label
         {
             Text = "Acceso rapido por rol (demostracion):",
@@ -190,7 +184,6 @@ public class FormLogin : Form
         cmbPerfilesDemo.SelectedIndexChanged += (s, e) => SeleccionarPerfilDemo();
         pnlCard.Controls.AddRange(new Control[] { lblDemo, cmbPerfilesDemo });
 
-        // Mensaje de Error
         lblMensajeError = new Label
         {
             Text = "",
@@ -201,7 +194,6 @@ public class FormLogin : Form
         };
         pnlCard.Controls.Add(lblMensajeError);
 
-        // Boton Registro Nuevo Miembro
         var btnRegistro = new Button
         {
             Text = "Registrarse como Nuevo Miembro",
@@ -224,21 +216,15 @@ public class FormLogin : Form
     {
         cmbPerfilesDemo.Items.Clear();
         cmbPerfilesDemo.Items.Add("-- Seleccionar perfil para prueba --");
-
-        // Perfil Administrador Global
         cmbPerfilesDemo.Items.Add(new ItemPerfilDemo("[Administrador] Administracion Fit.CR", "admin@fitcr.com", "Administrador"));
 
-        // Perfiles de Entrenadores
-        var entrenadores = _usuarioCtrl.ListarEntrenadores();
-        foreach (var ent in entrenadores)
+        foreach (var ent in _usuarioCtrl.ListarEntrenadores())
         {
             var etiquetaRol = ent is EntrenadorPersonal ? "Entrenador Personal" : "Entrenador de Gimnasio";
             cmbPerfilesDemo.Items.Add(new ItemPerfilDemo($"[{etiquetaRol}] {ent.NombreCompleto}", ent.Correo, ent.Rol));
         }
 
-        // Perfiles de Miembros
-        var usuarios = _usuarioCtrl.ListarUsuarios();
-        foreach (var u in usuarios.Take(6))
+        foreach (var u in _usuarioCtrl.ListarUsuarios().Take(6))
         {
             cmbPerfilesDemo.Items.Add(new ItemPerfilDemo($"[Miembro] {u.NombreCompleto} ({u.Cedula})", u.Cedula, "UsuarioBasico"));
         }
@@ -259,6 +245,7 @@ public class FormLogin : Form
     private void IniciarSesion()
     {
         lblMensajeError.Text = "";
+        lblMensajeError.ForeColor = Color.FromArgb(220, 38, 38);
         var entrada = txtCredencial.Text.Trim();
         var contrasena = txtContrasena.Text.Trim();
 
@@ -276,7 +263,6 @@ public class FormLogin : Form
             return;
         }
 
-        // 1. Validar si es el Administrador General
         if (entrada.Equals("admin@fitcr.com", StringComparison.OrdinalIgnoreCase) ||
             entrada.Equals("admin", StringComparison.OrdinalIgnoreCase) ||
             entrada.Equals("1-0000-0000", StringComparison.OrdinalIgnoreCase))
@@ -302,7 +288,6 @@ public class FormLogin : Form
             return;
         }
 
-        // 2. Validar si es un Entrenador registrado
         var entrenador = _usuarioCtrl.ListarEntrenadores().Find(e =>
             string.Equals(e.Cedula, entrada, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(e.Correo, entrada, StringComparison.OrdinalIgnoreCase) ||
@@ -321,16 +306,16 @@ public class FormLogin : Form
             return;
         }
 
-        // 3. Validar si es un Miembro / Usuario Basico registrado
         var usuario = _usuarioCtrl.ListarUsuarios().Find(u =>
             string.Equals(u.Cedula, entrada, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(u.Correo, entrada, StringComparison.OrdinalIgnoreCase));
 
         if (usuario != null)
         {
-            if (string.Equals(usuario.Estado, "Bloqueado", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(usuario.Estado, "Bloqueado", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(usuario.Estado, "Inactivo", StringComparison.OrdinalIgnoreCase))
             {
-                lblMensajeError.Text = "La membresia del usuario se encuentra bloqueada por la administracion.";
+                lblMensajeError.Text = $"La cuenta se encuentra en estado '{usuario.Estado}'. Contacte a administracion.";
                 return;
             }
 
@@ -339,6 +324,16 @@ public class FormLogin : Form
             {
                 lblMensajeError.Text = "Contraseña incorrecta para el miembro.";
                 return;
+            }
+
+            if (usuario.RequiereCambioContrasena)
+            {
+                using var dlgCambio = new FormCambioContrasenaObligatorio(usuario, _usuarioCtrl);
+                if (dlgCambio.ShowDialog(this) != DialogResult.OK)
+                {
+                    lblMensajeError.Text = "Debe establecer y confirmar su contraseña personal antes de ingresar.";
+                    return;
+                }
             }
 
             AbrirSistemaPrincipal(usuario);
@@ -353,8 +348,7 @@ public class FormLogin : Form
         Hide();
         using var principal = new FormPrincipal(usuarioAutenticado);
         principal.ShowDialog();
-        
-        // Al regresar del sistema principal, limpiar credenciales y refrescar lista
+
         txtCredencial.Clear();
         txtContrasena.Clear();
         CargarPerfilesDemostracion();
@@ -369,23 +363,7 @@ public class FormLogin : Form
             txtCredencial.Text = reg.UsuarioRegistrado.Cedula;
             CargarPerfilesDemostracion();
             lblMensajeError.ForeColor = Color.FromArgb(16, 185, 129);
-            lblMensajeError.Text = "Registro completado. Presione 'Ingresar' para continuar.";
+            lblMensajeError.Text = "Registro completado. Ingrese con su clave para continuar.";
         }
-    }
-
-    private sealed class ItemPerfilDemo
-    {
-        public string Etiqueta { get; }
-        public string Identificacion { get; }
-        public string Rol { get; }
-
-        public ItemPerfilDemo(string etiqueta, string identificacion, string rol)
-        {
-            Etiqueta = etiqueta;
-            Identificacion = identificacion;
-            Rol = rol;
-        }
-
-        public override string ToString() => Etiqueta;
     }
 }

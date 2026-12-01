@@ -729,7 +729,38 @@ public partial class FormPrincipal : Form
         };
         btnMarcarLeido.Click += (s, e) => MarcarNotificacionLeida();
 
-        tab.Controls.AddRange(new Control[] { lblTituloNotificaciones, lstNotificaciones, btnMarcarLeido });
+        var btnEliminarNotif = new Button
+        {
+            Text = "Eliminar Seleccionada",
+            Location = new Point(920, 105),
+            Width = 215,
+            Height = 45,
+            BackColor = Color.FromArgb(220, 38, 38),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat
+        };
+        btnEliminarNotif.Click += (s, e) => EliminarNotificacionSeleccionada();
+
+        var btnEliminarLeidas = new Button
+        {
+            Text = "Eliminar Todas las Leidas",
+            Location = new Point(920, 162),
+            Width = 215,
+            Height = 45,
+            BackColor = Color.FromArgb(100, 116, 139),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat
+        };
+        btnEliminarLeidas.Click += (s, e) => EliminarTodasLasLeidas();
+
+        tab.Controls.AddRange(new Control[]
+        {
+            lblTituloNotificaciones,
+            lstNotificaciones,
+            btnMarcarLeido,
+            btnEliminarNotif,
+            btnEliminarLeidas
+        });
         return tab;
     }
 
@@ -828,7 +859,6 @@ public partial class FormPrincipal : Form
         if (_usuarioAutenticado == null) return;
 
         var esAdmin = _usuarioAutenticado is Administrador || string.Equals(_usuarioAutenticado.Rol, "Administrador", StringComparison.OrdinalIgnoreCase);
-        var esEntrenador = _usuarioAutenticado is Entrenador || _usuarioAutenticado.Rol.StartsWith("Entrenador");
 
         if (_usuarioAutenticado is UsuarioBasico miembro)
         {
@@ -922,16 +952,19 @@ public partial class FormPrincipal : Form
             ActualizarNotificaciones();
             ActualizarHistorial();
         }
-        else if (esEntrenador)
+        else if (_usuarioAutenticado is Entrenador entrenador)
         {
-            lblSubtitulo.Text = $"Sesion activa: [{_usuarioAutenticado.Rol}] {_usuarioAutenticado.NombreCompleto} | Panel de Evaluacion y Entrenamiento";
+            _gamificacionCtrl.EvaluarAlertasEntrenador(entrenador, _usuarioCtrl.ListarUsuarios());
+            lblSubtitulo.Text = $"Sesion activa: {entrenador.ObtenerDescripcionRol()} | {entrenador.ObtenerResumenOperativo()}";
 
             tabUsuarios.Text = "Monitoreo de Miembros";
             lblBuscador.Visible = true;
             txtFiltroUsuario.Visible = true;
             dgvUsuarios.Visible = true;
 
-            grpFormUsuarios.Text = "Evaluacion Fisica del Miembro";
+            grpFormUsuarios.Text = entrenador.PuedePersonalizarMetasCliente()
+                ? "Evaluacion Fisica y Metas Personalizadas"
+                : "Evaluacion Fisica en Sala";
             grpFormUsuarios.Location = new Point(720, 45);
             grpFormUsuarios.Size = new Size(415, 560);
 
@@ -956,7 +989,7 @@ public partial class FormPrincipal : Form
             txtCorreo.ReadOnly = true;
             txtCorreo.BackColor = Color.FromArgb(241, 245, 249);
 
-            btnGuardarUsuario.Text = "Actualizar Medidas";
+            btnGuardarUsuario.Text = "Actualizar Medidas y Medicion";
             btnGuardarUsuario.Width = 220;
 
             lblTituloRutinas.Text = "Rutinas Asignadas al Miembro Activo:";
@@ -964,7 +997,7 @@ public partial class FormPrincipal : Form
             btnCancelarClase.Text = "Cancelar Reserva";
             tabInsignias.Text = "Insignias del Miembro";
             lblTituloInsignias.Text = "Insignias de Logros e Inactividad del Miembro:";
-            lblTituloNotificaciones.Text = "Notificaciones del Miembro Activo:";
+            lblTituloNotificaciones.Text = "Notificaciones del Miembro / Entrenador:";
             tabHistorial.Text = "Historial del Miembro";
             lblTituloHistorial.Text = "Historial de Asistencia del Miembro Activo:";
             if (cmbTipoAsistenciaAdmin != null) cmbTipoAsistenciaAdmin.Visible = false;
@@ -975,7 +1008,7 @@ public partial class FormPrincipal : Form
             if (cmbAmbitoMiembros != null) cmbAmbitoMiembros.Visible = true;
             btnNuevaRutina.Visible = true;
             btnEliminarRutina.Visible = true;
-            btnNuevaClase.Visible = true;
+            btnNuevaClase.Visible = entrenador.PuedeProgramarClasesGrupales();
 
             // Iniciar en blanco para que el entrenador elija o busque un miembro
             _usuarioActual = null;
@@ -1177,30 +1210,42 @@ public partial class FormPrincipal : Form
             ? _usuarioActual.Cedula
             : "Dato Protegido";
 
-        lblResumenUsuario.Text = $"Resumen Fisico: {_usuarioActual.NombreCompleto} | Cedula: {cedulaVisible} | Estado: {_usuarioActual.Estado}";
+        lblResumenUsuario.Text = $"Resumen Fisico: {_usuarioActual.NombreCompleto} | Cedula: {cedulaVisible} | Estado: {_usuarioActual.Estado} | Objetivo: {m.ObjetivoFitness}";
         ActualizarTarjeta(lblKpiAdherencia, "Adherencia Semanal", $"{m.AdherenciaSemanalPct}%");
         ActualizarTarjeta(lblKpiVolumen, "Volumen Total Levantado", $"{m.VolumenTotalLevantadoKg:N0} kg");
         ActualizarTarjeta(lblKpiCalorias, "Calorias Quemadas", $"{m.CaloriasTotalesQuemadas:N0} kcal");
         ActualizarTarjeta(lblKpiImc, "Indice de Masa Corporal", $"{m.ImcActual:F1}\n{m.ClasificacionImc}");
         ActualizarTarjeta(lblKpiInactividad, "Dias Inactivo", $"{m.DiasInactividad} dias");
 
+        string recomendacion;
+        if (m.DiasInactividad > 7)
+        {
+            recomendacion = $"   [INACTIVIDAD DETECTADA]: Se registran {m.DiasInactividad} dias sin registrar entrenamiento. Se asigno insignia por inactividad. Se recomienda retomar la asistencia.";
+        }
+        else if (_usuarioActual.HistorialAsistencias.Count == 0)
+        {
+            recomendacion = $"   [MIEMBRO RECIEN REGISTRADO]: Inicia con 0 dias inactivos y 0 kg levantados hasta registrar su primera sesion. Meta actual: {m.ObjetivoFitness} (Peso meta: {m.PesoObjetivoKg:F1} kg).";
+        }
+        else
+        {
+            recomendacion = $"   [ASISTENCIA REGULAR]: El miembro mantiene un ritmo constante de asistencia ({m.AdherenciaSemanalPct}%). Meta: {m.ObjetivoFitness}.";
+        }
+
         txtDetalleDashboard.Text =
             "REPORTE DE ESTADO FISICO - FIT.CR\r\n" +
             "========================================================================================\r\n" +
             $"Miembro: {_usuarioActual.NombreCompleto} | Identificacion: {cedulaVisible}\r\n" +
-            $"Condicion de Membresia: {_usuarioActual.Estado} | Entrenador Asignado: {_usuarioActual.EntrenadorAsignadoId ?? "Sin asignar"}\r\n\r\n" +
-            "1. DATOS FISICOS:\r\n" +
-            $"   - Peso Actual: {_usuarioActual.PesoKg:F1} kg | Estatura: {_usuarioActual.AlturaM:F2} m\r\n" +
+            $"Condicion de Membresia: {_usuarioActual.Estado} | Entrenador Asignado: {_usuarioActual.EntrenadorAsignadoId ?? "Sin asignar"} | Objetivo: {m.ObjetivoFitness}\r\n\r\n" +
+            "1. DATOS FISICOS Y METAS:\r\n" +
+            $"   - Peso Actual: {_usuarioActual.PesoKg:F1} kg (Meta: {m.PesoObjetivoKg:F1} kg) | Estatura: {_usuarioActual.AlturaM:F2} m\r\n" +
             $"   - Indice de Masa Corporal (IMC): {m.ImcActual:F1} kg/m2 -> Clasificacion: {m.ClasificacionImc}\r\n\r\n" +
             "2. ASISTENCIA Y RENDIMIENTO:\r\n" +
             $"   - Porcentaje de Asistencia: {m.AdherenciaSemanalPct}%\r\n" +
-            $"   - Carga Total de Entrenamiento Acumulada: {m.VolumenTotalLevantadoKg:N0} kg\r\n" +
+            $"   - Carga Real Levantada en Sesiones: {m.VolumenTotalLevantadoKg:N0} kg (Volumen programado en rutinas: {m.VolumenProgramadoKg:N0} kg)\r\n" +
             $"   - Gasto Energetico Estimado: {m.CaloriasTotalesQuemadas:N0} kcal\r\n" +
             $"   - Dias sin Asistir: {m.DiasInactividad} dias\r\n\r\n" +
             "3. RECOMENDACION:\r\n" +
-            (m.DiasInactividad > 7
-                ? $"   [INACTIVIDAD DETECTADA]: Se registran {m.DiasInactividad} dias sin registrar entrenamiento. Se asigno insignia por inactividad. Se recomienda retomar la asistencia."
-                : $"   [ASISTENCIA REGULAR]: El miembro mantiene un ritmo constante de asistencia ({m.AdherenciaSemanalPct}%). Se recomienda continuar con su rutina asignada.");
+            recomendacion;
     }
 
     private static void ActualizarTarjeta(Label lblVal, string nuevoTitulo, string nuevoValor)
@@ -1220,12 +1265,10 @@ public partial class FormPrincipal : Form
             return;
         }
 
-        var todos = _usuarioCtrl.ListarUsuarios(filtro);
-
-        if (_usuarioAutenticado is EntrenadorPersonal or EntrenadorGimnasio && cmbAmbitoMiembros != null && cmbAmbitoMiembros.SelectedIndex == 0)
-        {
-            todos = todos.Where(u => u.EntrenadorAsignadoId == _usuarioAutenticado.Id).ToList();
-        }
+        var soloAsignados = _usuarioAutenticado is Entrenador && cmbAmbitoMiembros != null && cmbAmbitoMiembros.SelectedIndex == 0;
+        var todos = _usuarioAutenticado is Entrenador entFiltro
+            ? _usuarioCtrl.ListarMiembrosParaEntrenador(entFiltro, soloAsignados, filtro)
+            : _usuarioCtrl.ListarUsuarios(filtro);
 
         var lista = todos.Select(u => new
         {
@@ -1346,9 +1389,8 @@ public partial class FormPrincipal : Form
             return;
         }
 
-        // 2. Caso Entrenador: Solo actualiza evaluaciones antropometricas del miembro
-        var esEntrenador = _usuarioAutenticado is Entrenador || _usuarioAutenticado?.Rol.StartsWith("Entrenador") == true;
-        if (esEntrenador)
+        // 2. Caso Entrenador: registra evaluacion antropometrica, metas y medicion historica
+        if (_usuarioAutenticado is Entrenador entAutenticado)
         {
             if (_usuarioEnEdicion == null)
             {
@@ -1357,11 +1399,18 @@ public partial class FormPrincipal : Form
             }
 
             _usuarioEnEdicion.Edad = (int)numEdad.Value;
-            _usuarioEnEdicion.PesoKg = (double)numPeso.Value;
-            _usuarioEnEdicion.AlturaM = (double)numAltura.Value;
-            _usuarioEnEdicion.ActualizarIMC();
-
-            var (validoEnt, msgEnt) = _usuarioCtrl.ValidarYGuardarUsuario(_usuarioEnEdicion);
+            var (validoEnt, msgEnt) = _usuarioCtrl.ActualizarMetasYMedicion(
+                _usuarioEnEdicion,
+                entAutenticado,
+                (double)numPeso.Value,
+                (double)numAltura.Value,
+                _usuarioEnEdicion.PorcentajeGrasaActual,
+                _usuarioEnEdicion.PorcentajeMusculoActual,
+                _usuarioEnEdicion.ObjetivoFitness,
+                _usuarioEnEdicion.PesoObjetivoKg,
+                _usuarioEnEdicion.GrasaObjetivoPct,
+                _usuarioEnEdicion.MusculoObjetivoPct,
+                _usuarioEnEdicion.FrecuenciaSemanalObjetivo);
             MessageBox.Show(msgEnt, "Evaluacion Fisica - Fit.CR", MessageBoxButtons.OK, validoEnt ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
 
             if (validoEnt)
@@ -1794,6 +1843,21 @@ public partial class FormPrincipal : Form
         lstNotificaciones.Items.Clear();
         if (_usuarioActual == null)
         {
+            if (_usuarioAutenticado is Entrenador ent)
+            {
+                lblTituloNotificaciones.Text = $"Mis Alertas Operativas ({ent.NombreCompleto}):";
+                if (ent.Notificaciones.Count == 0)
+                {
+                    lstNotificaciones.Items.Add("Sin alertas pendientes para sus rutinas o clases.");
+                    return;
+                }
+                foreach (var n in ent.Notificaciones)
+                {
+                    lstNotificaciones.Items.Add(n);
+                }
+                return;
+            }
+
             lblTituloNotificaciones.Text = "Notificaciones y Avisos de Salud:";
             lstNotificaciones.Items.Add("Seleccione un miembro para revisar sus notificaciones registradas.");
             return;
@@ -1809,12 +1873,49 @@ public partial class FormPrincipal : Form
 
     private void MarcarNotificacionLeida()
     {
-        if (lstNotificaciones.SelectedItem is Notificacion n)
+        Persona? propietario = (Persona?)_usuarioActual ?? _usuarioAutenticado;
+        if (propietario != null && lstNotificaciones.SelectedItem is Notificacion n)
         {
-            n.Leida = true;
-            FitDataService.Instancia.GuardarCambios();
+            _usuarioCtrl.MarcarNotificacionLeida(propietario, n.Id);
             ActualizarNotificaciones();
         }
+    }
+
+    private void EliminarNotificacionSeleccionada()
+    {
+        Persona? propietario = (Persona?)_usuarioActual ?? _usuarioAutenticado;
+        if (propietario == null || lstNotificaciones.SelectedItem is not Notificacion n)
+        {
+            MessageBox.Show("Seleccione una notificacion de la lista para eliminarla.", "Notificaciones", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        if (!n.Leida)
+        {
+            var resp = MessageBox.Show(
+                "Esta notificacion aun no se ha marcado como leida. ¿Desea marcarla y eliminarla de todas formas?",
+                "Confirmar Eliminacion",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+            if (resp != DialogResult.Yes) return;
+        }
+
+        _usuarioCtrl.EliminarNotificacion(propietario, n.Id);
+        ActualizarNotificaciones();
+    }
+
+    private void EliminarTodasLasLeidas()
+    {
+        Persona? propietario = (Persona?)_usuarioActual ?? _usuarioAutenticado;
+        if (propietario == null) return;
+
+        var eliminadas = _usuarioCtrl.EliminarNotificacionesLeidas(propietario);
+        ActualizarNotificaciones();
+        MessageBox.Show(
+            eliminadas > 0 ? $"Se eliminaron {eliminadas} notificaciones leidas." : "No hay notificaciones marcadas como leidas para eliminar.",
+            "Notificaciones",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Information);
     }
 
     private void ActualizarHistorial()

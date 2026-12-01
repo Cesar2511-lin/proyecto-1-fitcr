@@ -13,6 +13,7 @@ public interface IFitRepository
 
     void GuardarUsuario(UsuarioBasico usuario);
     void EliminarUsuario(string usuarioId);
+    void GuardarEntrenador(Entrenador entrenador);
     void GuardarClase(ClaseGrupal clase);
 
     void GuardarCambios();

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using FitCR.Models;
 
@@ -9,6 +10,9 @@ namespace FitCR.Data;
 public class FitDataService : IFitRepository
 {
     private static FitDataService? _instancia;
+    private static readonly JsonSerializerOptions JsonOpcionesLectura = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions JsonOpcionesEscritura = new() { WriteIndented = true };
+
     public static FitDataService Instancia => _instancia ??= new FitDataService();
 
     private readonly string _rutaArchivo;
@@ -26,7 +30,6 @@ public class FitDataService : IFitRepository
 
     private static string DeterminarRutaDatos()
     {
-        // Busca el archivo en la carpeta de ejecución o sube hacia la raíz del proyecto
         var opciones = new[]
         {
             Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "datos_iniciales.json"),
@@ -63,52 +66,42 @@ public class FitDataService : IFitRepository
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
 
-            if (root.TryGetProperty("Metadatos", out var elemMeta) && elemMeta.TryGetProperty("ContrasenaAdmin", out var passElem))
+            if (root.TryGetProperty("Metadatos", out var elemMeta) &&
+                elemMeta.TryGetProperty("ContrasenaAdmin", out var passElem))
             {
                 ContrasenaAdmin = passElem.GetString() ?? "FitCR2026!";
             }
 
-            // Deserializar Usuarios Básicos
             if (root.TryGetProperty("UsuariosBasicos", out var elemUsuarios))
             {
-                _usuarios = JsonSerializer.Deserialize<List<UsuarioBasico>>(elemUsuarios.GetRawText(), new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                }) ?? new List<UsuarioBasico>();
+                _usuarios = JsonSerializer.Deserialize<List<UsuarioBasico>>(elemUsuarios.GetRawText(), JsonOpcionesLectura)
+                            ?? new List<UsuarioBasico>();
             }
 
-            // Deserializar Entrenadores con tipado polimórfico
             _entrenadores = new List<Entrenador>();
             if (root.TryGetProperty("Entrenadores", out var elemEntrenadores))
             {
                 foreach (var item in elemEntrenadores.EnumerateArray())
                 {
                     var rol = item.TryGetProperty("Rol", out var r) ? r.GetString() : "EntrenadorGimnasio";
-                    if (string.Equals(rol, "EntrenadorPersonal", StringComparison.OrdinalIgnoreCase))
+                    Entrenador? ent = string.Equals(rol, "EntrenadorPersonal", StringComparison.OrdinalIgnoreCase)
+                        ? JsonSerializer.Deserialize<EntrenadorPersonal>(item.GetRawText(), JsonOpcionesLectura)
+                        : JsonSerializer.Deserialize<EntrenadorGimnasio>(item.GetRawText(), JsonOpcionesLectura);
+                    if (ent != null)
                     {
-                        var ep = JsonSerializer.Deserialize<EntrenadorPersonal>(item.GetRawText(), new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-                        if (ep != null) _entrenadores.Add(ep);
-                    }
-                    else
-                    {
-                        var eg = JsonSerializer.Deserialize<EntrenadorGimnasio>(item.GetRawText(), new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-                        if (eg != null) _entrenadores.Add(eg);
+                        _entrenadores.Add(ent);
                     }
                 }
             }
 
-            // Deserializar Clases Grupales
             if (root.TryGetProperty("ClasesGrupales", out var elemClases))
             {
-                _clases = JsonSerializer.Deserialize<List<ClaseGrupal>>(elemClases.GetRawText(), new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                }) ?? new List<ClaseGrupal>();
+                _clases = JsonSerializer.Deserialize<List<ClaseGrupal>>(elemClases.GetRawText(), JsonOpcionesLectura)
+                          ?? new List<ClaseGrupal>();
             }
         }
         catch (Exception)
         {
-            // Respaldo de seguridad en caso de corrupción
             _usuarios = new List<UsuarioBasico>();
             _entrenadores = new List<Entrenador>();
             _clases = new List<ClaseGrupal>();
@@ -119,29 +112,25 @@ public class FitDataService : IFitRepository
     {
         try
         {
+            var entrenadoresSerializables = _entrenadores.Cast<object>().ToList();
             var estructura = new
             {
                 Metadatos = new
                 {
                     Sistema = "Fit.CR",
-                    Version = "1.0.0",
-                    UltimaModificacion = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                    Version = "1.1.0",
+                    UltimaModificacion = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
                     TotalRegistros = _usuarios.Count + _entrenadores.Count,
                     ContrasenaAdmin = ContrasenaAdmin
                 },
                 UsuariosBasicos = _usuarios,
-                Entrenadores = _entrenadores,
+                Entrenadores = entrenadoresSerializables,
                 ClasesGrupales = _clases
             };
 
-            var json = JsonSerializer.Serialize(estructura, new JsonSerializerOptions
-            {
-                WriteIndented = true
-            });
-
+            var json = JsonSerializer.Serialize(estructura, JsonOpcionesEscritura);
             File.WriteAllText(_rutaArchivo, json);
 
-            // Resiliencia: sincronizar con la copia en la raiz del repositorio si existe
             var posiblesRutasRaiz = new[]
             {
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "datos_iniciales.json"),
@@ -185,6 +174,20 @@ public class FitDataService : IFitRepository
     public void EliminarUsuario(string usuarioId)
     {
         _usuarios.RemoveAll(u => u.Id == usuarioId);
+        GuardarCambios();
+    }
+
+    public void GuardarEntrenador(Entrenador entrenador)
+    {
+        var index = _entrenadores.FindIndex(e => e.Id == entrenador.Id);
+        if (index >= 0)
+        {
+            _entrenadores[index] = entrenador;
+        }
+        else
+        {
+            _entrenadores.Add(entrenador);
+        }
         GuardarCambios();
     }
 

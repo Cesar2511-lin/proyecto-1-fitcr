@@ -1,7 +1,7 @@
 namespace FitCR.Models;
 
 /// <summary>
-/// Entrenador personal enfocado en atención personalizada individual con tarifa por hora.
+/// Entrenador personal enfocado en atencion individual 1 a 1, metas personalizadas y variacion de rutinas por objetivo.
 /// </summary>
 public class EntrenadorPersonal : Entrenador
 {
@@ -12,4 +12,14 @@ public class EntrenadorPersonal : Entrenador
     {
         Rol = "EntrenadorPersonal";
     }
+
+    public override string ObtenerDescripcionRol() =>
+        "Entrenador Personal (Atencion 1 a 1, metas individuales y rutinas por objetivo)";
+
+    public override bool PuedeProgramarClasesGrupales() => false;
+
+    public override bool PuedePersonalizarMetasCliente() => true;
+
+    public override string ObtenerResumenOperativo() =>
+        $"Tarifa: {TarifaHora:N0} CRC/h | Clientes: {ClientesAsignadosIds.Count}";
 }

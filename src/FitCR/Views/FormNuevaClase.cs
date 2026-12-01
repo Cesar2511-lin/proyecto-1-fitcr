@@ -1,8 +1,12 @@
+using System.Globalization;
 using FitCR.Controllers;
 using FitCR.Models;
 
 namespace FitCR.Views;
 
+/// <summary>
+/// Ventana para programar horarios de clases grupales a cargo de entrenadores de gimnasio.
+/// </summary>
 public class FormNuevaClase : Form
 {
     private readonly ClaseController _claseCtrl;
@@ -68,7 +72,7 @@ public class FormNuevaClase : Form
         int y = 85;
 
         var lblNom = new Label { Text = "Nombre de la Clase:", Location = new Point(30, y + 3), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
-        txtNombreClase = new TextBox { Location = new Point(190, y), Width = 280, Text = "Entrenamiento Funcional" };
+        txtNombreClase = new TextBox { Location = new Point(190, y), Width = 280, Text = "Zumba" };
         Controls.AddRange(new Control[] { lblNom, txtNombreClase });
         y += 40;
 
@@ -91,20 +95,19 @@ public class FormNuevaClase : Form
         Controls.AddRange(new Control[] { lblAforo, numCupoMaximo });
         y += 40;
 
-        var lblEnt = new Label { Text = "Entrenador Asignado:", Location = new Point(30, y + 3), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
+        var lblEnt = new Label { Text = "Entrenador de Gimnasio:", Location = new Point(30, y + 3), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
         cmbEntrenador = new ComboBox { Location = new Point(190, y), Width = 280, DropDownStyle = ComboBoxStyle.DropDownList };
 
-        var entrenadores = _usuarioCtrl.ListarEntrenadores();
-        foreach (var ent in entrenadores)
+        var instructores = _usuarioCtrl.ListarEntrenadores().Where(e => e is EntrenadorGimnasio).ToList();
+        foreach (var ent in instructores)
         {
-            cmbEntrenador.Items.Add(new ItemEntrenadorCombo(ent.Id, $"{ent.NombreCompleto} ({ent.Rol})"));
+            cmbEntrenador.Items.Add(new ItemEntrenadorCombo(ent.Id, $"{ent.NombreCompleto} ({ent.ObtenerResumenOperativo()})"));
         }
 
         if (cmbEntrenador.Items.Count > 0)
         {
-            // Si el usuario en sesion es un entrenador, preseleccionarlo
             var idx = -1;
-            if (_usuarioEnSesion is Entrenador entSesion)
+            if (_usuarioEnSesion is EntrenadorGimnasio entSesion)
             {
                 for (int i = 0; i < cmbEntrenador.Items.Count; i++)
                 {
@@ -166,7 +169,7 @@ public class FormNuevaClase : Form
 
         var clase = new ClaseGrupal
         {
-            Id = $"CLS-{Guid.NewGuid().ToString()[..6].ToUpper()}",
+            Id = $"CLS-{Guid.NewGuid().ToString()[..6].ToUpper(CultureInfo.InvariantCulture)}",
             Nombre = nombre,
             Dia = cmbDia.SelectedItem?.ToString() ?? "Lunes",
             Hora = cmbHora.SelectedItem?.ToString() ?? "07:00",
@@ -175,7 +178,7 @@ public class FormNuevaClase : Form
             Inscritos = new List<string>()
         };
 
-        var (exito, mensaje) = _claseCtrl.GuardarClase(clase);
+        var (exito, mensaje) = _claseCtrl.GuardarClase(clase, _usuarioEnSesion);
         if (exito)
         {
             ClaseCreada = clase;
@@ -187,19 +190,5 @@ public class FormNuevaClase : Form
         {
             MessageBox.Show(mensaje, "Validacion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
-    }
-
-    private sealed class ItemEntrenadorCombo
-    {
-        public string Id { get; }
-        public string Nombre { get; }
-
-        public ItemEntrenadorCombo(string id, string nombre)
-        {
-            Id = id;
-            Nombre = nombre;
-        }
-
-        public override string ToString() => Nombre;
     }
 }

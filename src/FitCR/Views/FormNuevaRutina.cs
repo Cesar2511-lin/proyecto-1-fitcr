@@ -1,9 +1,14 @@
 using System.Data;
+using System.Globalization;
 using FitCR.Controllers;
 using FitCR.Models;
+using FitCR.Strategies;
 
 namespace FitCR.Views;
 
+/// <summary>
+/// Formulario para crear o variar rutinas de entrenamiento segun el objetivo buscado por el usuario.
+/// </summary>
 public class FormNuevaRutina : Form
 {
     private readonly UsuarioBasico _usuario;
@@ -12,6 +17,7 @@ public class FormNuevaRutina : Form
 
     private TextBox txtNombreRutina = null!;
     private ComboBox cmbDia = null!;
+    private ComboBox cmbObjetivo = null!;
     private TextBox txtNombreEjercicio = null!;
     private NumericUpDown numSeries = null!;
     private NumericUpDown numReps = null!;
@@ -31,9 +37,9 @@ public class FormNuevaRutina : Form
 
     private void InicializarComponentes()
     {
-        Text = $"Asignar Rutina - {_usuario.NombreCompleto}";
-        Width = 620;
-        Height = 640;
+        Text = $"Asignar o Variar Rutina - {_usuario.NombreCompleto}";
+        Width = 650;
+        Height = 685;
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
@@ -51,7 +57,7 @@ public class FormNuevaRutina : Form
 
         var lblT = new Label
         {
-            Text = "Cargar Nueva Rutina de Entrenamiento",
+            Text = "Cargar o Adaptar Rutina segun Objetivo",
             ForeColor = Color.White,
             Font = new Font("Segoe UI", 12f, FontStyle.Bold),
             AutoSize = true
@@ -59,7 +65,7 @@ public class FormNuevaRutina : Form
 
         var lblSub = new Label
         {
-            Text = $"Asignando a miembro: {_usuario.NombreCompleto} (ID: {_usuario.Id})",
+            Text = $"Atleta: {_usuario.NombreCompleto} | Peso: {_usuario.PesoKg:F1} kg | Objetivo actual: {_usuario.ObjetivoFitness}",
             ForeColor = Color.FromArgb(180, 200, 230),
             Font = new Font("Segoe UI", 8.5f),
             Location = new Point(20, 36),
@@ -72,34 +78,60 @@ public class FormNuevaRutina : Form
         int y = 80;
 
         var lblNom = new Label { Text = "Nombre de la Rutina:", Location = new Point(25, y + 3), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
-        txtNombreRutina = new TextBox { Location = new Point(175, y), Width = 400, Text = "Rutina Personalizada" };
+        txtNombreRutina = new TextBox { Location = new Point(175, y), Width = 430, Text = $"Rutina {_usuario.ObjetivoFitness}" };
         Controls.AddRange(new Control[] { lblNom, txtNombreRutina });
         y += 36;
 
         var lblDia = new Label { Text = "Dia de la Semana:", Location = new Point(25, y + 3), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
-        cmbDia = new ComboBox { Location = new Point(175, y), Width = 180, DropDownStyle = ComboBoxStyle.DropDownList };
+        cmbDia = new ComboBox { Location = new Point(175, y), Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
         cmbDia.Items.AddRange(new object[] { "Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado", "Domingo" });
         cmbDia.SelectedIndex = 0;
-        Controls.AddRange(new Control[] { lblDia, cmbDia });
+
+        var lblObj = new Label { Text = "Resultado / Objetivo:", Location = new Point(335, y + 3), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
+        cmbObjetivo = new ComboBox { Location = new Point(465, y), Width = 140, DropDownStyle = ComboBoxStyle.DropDownList };
+        var objetivos = FabricaEstrategiasRutina.ObtenerObjetivosDisponibles();
+        foreach (var obj in objetivos)
+        {
+            cmbObjetivo.Items.Add(obj);
+        }
+        cmbObjetivo.SelectedItem = objetivos.Contains(_usuario.ObjetivoFitness)
+            ? _usuario.ObjetivoFitness
+            : "Adaptacion";
+
+        Controls.AddRange(new Control[] { lblDia, cmbDia, lblObj, cmbObjetivo });
+        y += 38;
+
+        var btnAplicarEstrategia = new Button
+        {
+            Text = "Generar Variante Sugerida segun Objetivo",
+            Location = new Point(175, y),
+            Width = 430,
+            Height = 32,
+            BackColor = Color.FromArgb(79, 70, 229),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 8.5f, FontStyle.Bold)
+        };
+        btnAplicarEstrategia.Click += (s, e) => AplicarEstrategiaPorObjetivo();
+        Controls.Add(btnAplicarEstrategia);
         y += 42;
 
-        // GroupBox para agregar ejercicios
         var grpEj = new GroupBox
         {
-            Text = "Agregar Ejercicios Estructurados",
+            Text = "Agregar o Ajustar Ejercicios Estructurados",
             Location = new Point(25, y),
-            Size = new Size(550, 130),
+            Size = new Size(580, 128),
             Font = new Font("Segoe UI", 9f, FontStyle.Bold)
         };
 
         var lblE1 = new Label { Text = "Ejercicio:", Location = new Point(15, 26), AutoSize = true, Font = new Font("Segoe UI", 8.5f) };
-        txtNombreEjercicio = new TextBox { Location = new Point(80, 23), Width = 230, Font = new Font("Segoe UI", 9f) };
+        txtNombreEjercicio = new TextBox { Location = new Point(80, 23), Width = 240, Font = new Font("Segoe UI", 9f) };
 
-        var lblE2 = new Label { Text = "Series:", Location = new Point(325, 26), AutoSize = true, Font = new Font("Segoe UI", 8.5f) };
-        numSeries = new NumericUpDown { Location = new Point(375, 23), Width = 55, Minimum = 1, Maximum = 10, Value = 4, Font = new Font("Segoe UI", 9f) };
+        var lblE2 = new Label { Text = "Series:", Location = new Point(335, 26), AutoSize = true, Font = new Font("Segoe UI", 8.5f) };
+        numSeries = new NumericUpDown { Location = new Point(385, 23), Width = 55, Minimum = 1, Maximum = 10, Value = 4, Font = new Font("Segoe UI", 9f) };
 
-        var lblE3 = new Label { Text = "Reps:", Location = new Point(445, 26), AutoSize = true, Font = new Font("Segoe UI", 8.5f) };
-        numReps = new NumericUpDown { Location = new Point(485, 23), Width = 50, Minimum = 1, Maximum = 100, Value = 12, Font = new Font("Segoe UI", 9f) };
+        var lblE3 = new Label { Text = "Reps:", Location = new Point(455, 26), AutoSize = true, Font = new Font("Segoe UI", 8.5f) };
+        numReps = new NumericUpDown { Location = new Point(495, 23), Width = 60, Minimum = 1, Maximum = 100, Value = 12, Font = new Font("Segoe UI", 9f) };
 
         var lblE4 = new Label { Text = "Carga (kg):", Location = new Point(15, 62), AutoSize = true, Font = new Font("Segoe UI", 8.5f) };
         numCarga = new NumericUpDown { Location = new Point(80, 59), Width = 75, Minimum = 0, Maximum = 400, DecimalPlaces = 1, Value = 20, Font = new Font("Segoe UI", 9f) };
@@ -110,8 +142,8 @@ public class FormNuevaRutina : Form
         var btnAgregar = new Button
         {
             Text = "Agregar Ejercicio",
-            Location = new Point(365, 56),
-            Width = 170,
+            Location = new Point(380, 56),
+            Width = 175,
             Height = 30,
             BackColor = Color.FromArgb(16, 185, 129),
             ForeColor = Color.White,
@@ -122,20 +154,19 @@ public class FormNuevaRutina : Form
 
         grpEj.Controls.AddRange(new Control[] { lblE1, txtNombreEjercicio, lblE2, numSeries, lblE3, numReps, lblE4, numCarga, lblE5, numDescanso, btnAgregar });
         Controls.Add(grpEj);
-        y += 142;
+        y += 140;
 
-        // DataGridView de ejercicios agregados
         dgvEjercicios = new DataGridView
         {
             Location = new Point(25, y),
-            Size = new Size(550, 180),
+            Size = new Size(580, 175),
             ReadOnly = true,
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
             BackgroundColor = Color.White
         };
         Controls.Add(dgvEjercicios);
-        y += 190;
+        y += 186;
 
         lblResumen = new Label
         {
@@ -151,7 +182,7 @@ public class FormNuevaRutina : Form
         var btnGuardar = new Button
         {
             Text = "Guardar y Asignar Rutina",
-            Location = new Point(210, y),
+            Location = new Point(240, y),
             Width = 220,
             Height = 38,
             BackColor = Color.FromArgb(37, 99, 235),
@@ -164,7 +195,7 @@ public class FormNuevaRutina : Form
         var btnCancelar = new Button
         {
             Text = "Cancelar",
-            Location = new Point(445, y),
+            Location = new Point(475, y),
             Width = 130,
             Height = 38,
             BackColor = Color.FromArgb(100, 116, 139),
@@ -175,6 +206,18 @@ public class FormNuevaRutina : Form
 
         Controls.AddRange(new Control[] { btnGuardar, btnCancelar });
 
+        ActualizarGridEjercicios();
+    }
+
+    private void AplicarEstrategiaPorObjetivo()
+    {
+        var objetivo = cmbObjetivo.SelectedItem?.ToString() ?? "Adaptacion";
+        var dia = cmbDia.SelectedItem?.ToString() ?? "Lunes";
+        var sugerida = RutinaController.ConstruirVariantePorObjetivo(_usuario, objetivo, dia);
+
+        _ejercicios.Clear();
+        _ejercicios.AddRange(sugerida.Ejercicios);
+        txtNombreRutina.Text = sugerida.Nombre;
         ActualizarGridEjercicios();
     }
 
@@ -193,7 +236,8 @@ public class FormNuevaRutina : Form
             Series = (int)numSeries.Value,
             Repeticiones = (int)numReps.Value,
             PesoKg = (double)numCarga.Value,
-            DescansoSeg = (int)numDescanso.Value
+            DescansoSeg = (int)numDescanso.Value,
+            CaloriasEstimadas = (int)numSeries.Value * 15
         };
 
         _ejercicios.Add(ej);
@@ -212,11 +256,11 @@ public class FormNuevaRutina : Form
             Reps = e.Repeticiones,
             Carga = $"{e.PesoKg} kg",
             Descanso = $"{e.DescansoSeg}s",
-            Volumen = $"{e.VolumenLevantadoKg} kg"
+            Volumen = $"{e.VolumenLevantadoKg:N0} kg"
         }).ToList();
 
         var totalVolumen = _ejercicios.Sum(e => e.VolumenLevantadoKg);
-        lblResumen.Text = $"Ejercicios cargados: {_ejercicios.Count} | Volumen total estimado: {totalVolumen:N0} kg";
+        lblResumen.Text = $"Ejercicios cargados: {_ejercicios.Count} | Volumen programado estimado: {totalVolumen:N0} kg";
     }
 
     private void GuardarRutina()
@@ -236,9 +280,10 @@ public class FormNuevaRutina : Form
 
         var rutina = new Rutina
         {
-            Id = $"RUT-{Guid.NewGuid().ToString()[..6].ToUpper()}",
+            Id = $"RUT-{Guid.NewGuid().ToString()[..6].ToUpper(CultureInfo.InvariantCulture)}",
             Nombre = nombre,
             DiaSemana = cmbDia.SelectedItem?.ToString() ?? "Lunes",
+            Objetivo = cmbObjetivo.SelectedItem?.ToString() ?? "Adaptacion",
             Ejercicios = new List<Ejercicio>(_ejercicios)
         };
 

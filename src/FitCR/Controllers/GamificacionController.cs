@@ -1,10 +1,11 @@
+using System.Globalization;
 using FitCR.Data;
 using FitCR.Models;
 
 namespace FitCR.Controllers;
 
 /// <summary>
-/// Gestiona la asignacion de insignias de asistencia e inactividad.
+/// Gestiona la asignacion de insignias, alertas semanales y notificaciones de entrenadores.
 /// </summary>
 public class GamificacionController
 {
@@ -21,9 +22,10 @@ public class GamificacionController
     public List<Insignia> EvaluarInsignias(UsuarioBasico usuario)
     {
         var cambio = false;
+        var hoyTexto = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         // 1. Insignia de Bienvenida
-        if (!usuario.Insignias.Any(i => i.Id == "INS-01"))
+        if (!usuario.Insignias.Exists(i => i.Id == "INS-01"))
         {
             usuario.Insignias.Add(new Insignia
             {
@@ -31,34 +33,89 @@ public class GamificacionController
                 Nombre = "Bienvenida a Fit.CR",
                 Descripcion = "Registro formal completado en el gimnasio.",
                 Tipo = "Logro",
-                FechaObtencion = DateTime.Now.ToString("yyyy-MM-dd")
+                FechaObtencion = hoyTexto
             });
             cambio = true;
         }
 
         // 2. Insignia de Racha de Hierro (>= 5 asistencias)
-        if (usuario.HistorialAsistencias.Count >= 5 && !usuario.Insignias.Any(i => i.Id == "INS-02"))
+        if (usuario.HistorialAsistencias.Count >= 5 && !usuario.Insignias.Exists(i => i.Id == "INS-02"))
         {
             usuario.Insignias.Add(new Insignia
             {
                 Id = "INS-02",
                 Nombre = "Racha de Hierro",
-                Descripcion = "Ha completado mas de 5 sesiones de entrenamiento registradas.",
+                Descripcion = "Ha completado 5 o mas sesiones de entrenamiento registradas.",
                 Tipo = "Logro",
-                FechaObtencion = DateTime.Now.ToString("yyyy-MM-dd")
+                FechaObtencion = hoyTexto
             });
 
             usuario.Notificaciones.Insert(0, new Notificacion
             {
-                Titulo = "Insignia Desbloqueada: Racha de Hierro",
-                Mensaje = "Se ha registrado el cumplimiento de mas de 5 entrenamientos."
+                Titulo = "Has ganado la insignia Racha de Hierro",
+                Mensaje = "Se ha registrado el cumplimiento de 5 o mas entrenamientos."
             });
             cambio = true;
         }
 
-        // 3. Insignia de Inactividad (Shame Badge): Mas de 7 dias inactivo
+        // 3. Insignia de Meta de Grasa Corporal (PBI 1.3.1)
+        if (usuario.HistorialMediciones.Count > 0 &&
+            usuario.PorcentajeGrasaActual > 0 &&
+            usuario.PorcentajeGrasaActual <= usuario.GrasaObjetivoPct &&
+            !usuario.Insignias.Exists(i => i.Id == "INS-03"))
+        {
+            usuario.Insignias.Add(new Insignia
+            {
+                Id = "INS-03",
+                Nombre = "Meta de Grasa Alcanzada",
+                Descripcion = $"Alcanzo {usuario.PorcentajeGrasaActual:F1}% de grasa corporal (meta <= {usuario.GrasaObjetivoPct:F1}%).",
+                Tipo = "Logro",
+                FechaObtencion = hoyTexto
+            });
+            usuario.Notificaciones.Insert(0, new Notificacion
+            {
+                Titulo = "Has ganado la insignia Meta de Grasa Alcanzada",
+                Mensaje = "Felicidades por alcanzar tu objetivo de reduccion de grasa corporal."
+            });
+            cambio = true;
+        }
+
+        // 4. Insignia de Meta de Masa Muscular (PBI 1.3.1)
+        if (usuario.HistorialMediciones.Count > 0 &&
+            usuario.PorcentajeMusculoActual >= usuario.MusculoObjetivoPct &&
+            !usuario.Insignias.Exists(i => i.Id == "INS-04"))
+        {
+            usuario.Insignias.Add(new Insignia
+            {
+                Id = "INS-04",
+                Nombre = "Meta Muscular Alcanzada",
+                Descripcion = $"Alcanzo {usuario.PorcentajeMusculoActual:F1}% de masa muscular (meta >= {usuario.MusculoObjetivoPct:F1}%).",
+                Tipo = "Logro",
+                FechaObtencion = hoyTexto
+            });
+            usuario.Notificaciones.Insert(0, new Notificacion
+            {
+                Titulo = "Has ganado la insignia Meta Muscular Alcanzada",
+                Mensaje = "Felicidades por superar tu meta de desarrollo muscular."
+            });
+            cambio = true;
+        }
+
+        // 5. Regla de descanso al acumular 5 visitas durante una misma semana (PBI 1.4.1)
+        if (usuario.VisitasSemanaActual() >= 5 &&
+            !usuario.Notificaciones.Exists(n => n.Titulo.Contains("Descansa esta semana", StringComparison.OrdinalIgnoreCase)))
+        {
+            usuario.Notificaciones.Insert(0, new Notificacion
+            {
+                Titulo = "Descansa esta semana",
+                Mensaje = "Has acumulado 5 visitas en la semana actual. Se recomienda descanso activo para evitar sobreentrenamiento."
+            });
+            cambio = true;
+        }
+
+        // 6. Insignia de Inactividad (Shame Badge): Mas de 7 dias inactivo reales
         var diasInactivo = usuario.DiasDesdeUltimoEntrenamiento();
-        var tieneFantasma = usuario.Insignias.Any(i => i.Id == "INS-SHAME-01");
+        var tieneFantasma = usuario.Insignias.Exists(i => i.Id == "INS-SHAME-01");
 
         if (diasInactivo > 7 && !tieneFantasma)
         {
@@ -68,7 +125,7 @@ public class GamificacionController
                 Nombre = "El Fantasma del Gym",
                 Descripcion = $"Mas de {diasInactivo} dias consecutivos sin registrar asistencia al gimnasio.",
                 Tipo = "Verguenza",
-                FechaObtencion = DateTime.Now.ToString("yyyy-MM-dd")
+                FechaObtencion = hoyTexto
             });
 
             usuario.Notificaciones.Insert(0, new Notificacion
@@ -95,5 +152,87 @@ public class GamificacionController
         }
 
         return usuario.Insignias;
+    }
+
+    /// <summary>
+    /// Identifica los miembros en el Top 10 de menor asistencia con mas de 7 dias de antiguedad y asigna insignia de verguenza (PBI 1.3.2).
+    /// </summary>
+    public void EvaluarInsigniasMenorAsistenciaGlobal(List<UsuarioBasico> usuarios)
+    {
+        var hoyTexto = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var candidatos = usuarios
+            .Where(u => (DateTime.Today - u.FechaRegistroParsed.Date).Days > 7)
+            .OrderBy(u => u.HistorialAsistencias.Count)
+            .ThenByDescending(u => u.DiasDesdeUltimoEntrenamiento())
+            .Take(10)
+            .ToList();
+
+        foreach (var u in candidatos)
+        {
+            if (!u.Insignias.Exists(i => i.Id == "INS-SHAME-02"))
+            {
+                u.Insignias.Add(new Insignia
+                {
+                    Id = "INS-SHAME-02",
+                    Nombre = "Top 10 Menos Visitas",
+                    Descripcion = "Miembro ubicado en el grupo de menor frecuencia de visitas o sin registro de progreso.",
+                    Tipo = "Verguenza",
+                    FechaObtencion = hoyTexto
+                });
+                _repositorio.GuardarUsuario(u);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Genera alertas operativas en el timeline del entrenador cuando van a expirar rutinas o se acercan mediciones (PBI 1.4.2).
+    /// </summary>
+    public List<Notificacion> EvaluarAlertasEntrenador(Entrenador entrenador, List<UsuarioBasico> usuarios)
+    {
+        var asignados = entrenador is EntrenadorPersonal
+            ? usuarios.Where(u => u.EntrenadorAsignadoId == entrenador.Id).ToList()
+            : usuarios.Where(u => string.IsNullOrWhiteSpace(u.EntrenadorAsignadoId)).ToList();
+
+        var huboCambios = false;
+        foreach (var miembro in asignados)
+        {
+            var porVencer = miembro.Rutinas.Exists(r => r.EstaProximaAVencer(5));
+            if (porVencer)
+            {
+                var tituloRutina = $"Rutina por expirar: {miembro.NombreCompleto}";
+                if (!entrenador.Notificaciones.Exists(n => n.Titulo == tituloRutina))
+                {
+                    entrenador.Notificaciones.Insert(0, new Notificacion
+                    {
+                        Titulo = tituloRutina,
+                        Mensaje = $"La rutina de {miembro.NombreCompleto} vence en 5 dias o menos. Cargue una nueva planificacion segun su objetivo ({miembro.ObjetivoFitness})."
+                    });
+                    huboCambios = true;
+                }
+            }
+
+            var ultimaMedicion = miembro.HistorialMediciones.Select(m => m.FechaParsed).DefaultIfEmpty(miembro.FechaRegistroParsed).Max();
+            var diasDesdeMedicion = (DateTime.Today - ultimaMedicion.Date).Days;
+            if (diasDesdeMedicion >= 25)
+            {
+                var tituloMed = $"Medicion cercana: {miembro.NombreCompleto}";
+                if (!entrenador.Notificaciones.Exists(n => n.Titulo == tituloMed))
+                {
+                    entrenador.Notificaciones.Insert(0, new Notificacion
+                    {
+                        Titulo = tituloMed,
+                        Mensaje = $"Han pasado {diasDesdeMedicion} dias desde la ultima evaluacion antropometrica de {miembro.NombreCompleto}."
+                    });
+                    huboCambios = true;
+                }
+            }
+        }
+
+        if (huboCambios)
+        {
+            _repositorio.GuardarEntrenador(entrenador);
+        }
+
+        return entrenador.Notificaciones;
     }
 }

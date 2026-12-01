@@ -24,8 +24,13 @@ obj/
 *.userosscache
 *.sln.docstates
 
-# Logs y temporales del sistema
+# Logs, bases de datos y temporales del sistema
 *.log
 *.tmp
+*.db
+*.db-shm
+*.db-wal
+TestResults/
+coverage*
 thumbs.db
 .DS_Store

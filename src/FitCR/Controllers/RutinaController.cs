@@ -1,10 +1,11 @@
 using FitCR.Data;
 using FitCR.Models;
+using FitCR.Strategies;
 
 namespace FitCR.Controllers;
 
 /// <summary>
-/// Controlador para la asignacion y calculo de rutinas y ejercicios.
+/// Controlador para la asignacion, variacion por objetivo y progresion de rutinas.
 /// </summary>
 public class RutinaController
 {
@@ -38,11 +39,45 @@ public class RutinaController
         }
         else
         {
-            usuario.Rutinas.Add(rutina);
+            usuario.Rutinas.Insert(0, rutina);
         }
+
+        usuario.Notificaciones.Insert(0, new Notificacion
+        {
+            Titulo = $"Nueva rutina asignada ({rutina.Objetivo})",
+            Mensaje = $"Se asigno '{rutina.Nombre}' para el dia {rutina.DiaSemana} (Vence: {rutina.FechaVencimiento})."
+        });
 
         _repositorio.GuardarUsuario(usuario);
         return (true, "Rutina almacenada correctamente.");
+    }
+
+    /// <summary>
+    /// Utiliza el patron Strategy para variar automaticamente ejercicios, series y cargas segun el resultado buscado.
+    /// </summary>
+    public static Rutina ConstruirVariantePorObjetivo(UsuarioBasico usuario, string objetivo, string diaSemana, string? nombrePersonalizado = null)
+    {
+        var estrategia = FabricaEstrategiasRutina.ObtenerEstrategia(objetivo);
+        return estrategia.GenerarRutinaAdaptada(usuario, diaSemana, nombrePersonalizado);
+    }
+
+    /// <summary>
+    /// Devuelve las ultimas N rutinas asignadas al miembro (PBI 1.5.1).
+    /// </summary>
+    public static List<Rutina> ObtenerUltimasRutinas(UsuarioBasico usuario, int cantidad = 5)
+    {
+        return usuario.Rutinas.Take(Math.Max(1, cantidad)).ToList();
+    }
+
+    /// <summary>
+    /// Calcula la progresion y volumen acumulado por rutina para control de aumentos de carga.
+    /// </summary>
+    public static List<string> ObtenerControlAumentos(UsuarioBasico usuario)
+    {
+        return usuario.Rutinas
+            .Take(5)
+            .Select(r => $"{r.DiaSemana} ({r.Objetivo}): {r.Nombre} -> {r.VolumenTotalKg:N0} kg ({r.Ejercicios.Count} ejercicios)")
+            .ToList();
     }
 
     public bool EliminarRutina(UsuarioBasico usuario, string rutinaId)

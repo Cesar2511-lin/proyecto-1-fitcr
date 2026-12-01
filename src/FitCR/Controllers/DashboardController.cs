@@ -3,61 +3,42 @@ using FitCR.Models;
 namespace FitCR.Controllers;
 
 /// <summary>
-/// Provee calculos y metricas estadisticas para el panel principal y la consola ejecutiva.
+/// Provee calculos, metricas por rango de fechas y reportes Top 10 para el panel principal y consola ejecutiva.
 /// </summary>
 public class DashboardController
 {
-    public class MetricasDashboard
-    {
-        public double AdherenciaSemanalPct { get; set; }
-        public double VolumenTotalLevantadoKg { get; set; }
-        public int CaloriasTotalesQuemadas { get; set; }
-        public double ImcActual { get; set; }
-        public string ClasificacionImc { get; set; } = string.Empty;
-        public int TotalRutinas { get; set; }
-        public int DiasInactividad { get; set; }
-        public int TotalInsignias { get; set; }
-    }
-
-    public class MetricasGlobalesGimnasio
-    {
-        public int TotalMiembros { get; set; }
-        public int MiembrosActivos { get; set; }
-        public int MiembrosInactivos { get; set; }
-        public int MiembrosBloqueados { get; set; }
-        public int TotalEntrenadores { get; set; }
-        public int EntrenadoresPersonales { get; set; }
-        public int EntrenadoresGimnasio { get; set; }
-        public int ClasesProgramadas { get; set; }
-        public int CuposTotales { get; set; }
-        public int CuposOcupados { get; set; }
-        public double OcupacionAforoPct { get; set; }
-        public int MiembrosEnRiesgoDesercion { get; set; }
-        public int TotalInsigniasOtorgadas { get; set; }
-        public int InsigniasInactividad { get; set; }
-    }
-
     public MetricasDashboard CalcularMetricas(UsuarioBasico usuario)
     {
+        return CalcularMetricasEnRango(usuario, DateTime.Today.AddDays(-30), DateTime.Today);
+    }
+
+    public MetricasDashboard CalcularMetricasEnRango(UsuarioBasico usuario, DateTime fechaInicio, DateTime fechaFin)
+    {
+        var inicio = fechaInicio.Date;
+        var fin = fechaFin.Date;
+
+        var asistenciasEnRango = usuario.HistorialAsistencias
+            .Where(a => a.FechaParsed.Date >= inicio && a.FechaParsed.Date <= fin)
+            .ToList();
+
         var m = new MetricasDashboard
         {
             TotalRutinas = usuario.Rutinas.Count,
             DiasInactividad = usuario.DiasDesdeUltimoEntrenamiento(),
             TotalInsignias = usuario.Insignias.Count,
             ImcActual = usuario.IMC,
-            CaloriasTotalesQuemadas = usuario.HistorialAsistencias.Sum(a => a.CaloriasQuemadas)
+            ObjetivoFitness = usuario.ObjetivoFitness,
+            PesoObjetivoKg = usuario.PesoObjetivoKg,
+            VolumenProgramadoKg = usuario.Rutinas.Sum(r => r.VolumenTotalKg),
+            VolumenTotalLevantadoKg = asistenciasEnRango.Sum(a => a.VolumenLevantadoKg),
+            CaloriasTotalesQuemadas = asistenciasEnRango.Sum(a => a.CaloriasQuemadas)
         };
 
-        // Volumen de todas sus rutinas activas
-        m.VolumenTotalLevantadoKg = usuario.Rutinas.Sum(r => r.VolumenTotalKg);
+        var diasPeriodo = Math.Max(7, (fin - inicio).Days + 1);
+        var semanasPeriodo = Math.Max(1.0, diasPeriodo / 7.0);
+        var metaPeriodo = Math.Max(1.0, semanasPeriodo * Math.Max(1, usuario.FrecuenciaSemanalObjetivo));
+        m.AdherenciaSemanalPct = Math.Min(100.0, Math.Round((asistenciasEnRango.Count / metaPeriodo) * 100.0, 1));
 
-        // Adherencia: % de cumplimiento considerando base de 4 días ideales por semana
-        var asistenciasUltimoMes = usuario.HistorialAsistencias
-            .Count(a => a.FechaParsed >= DateTime.Today.AddDays(-30));
-        var metaMes = 16.0;
-        m.AdherenciaSemanalPct = Math.Min(100.0, Math.Round((asistenciasUltimoMes / metaMes) * 100.0, 1));
-
-        // Clasificación OMS de IMC
         m.ClasificacionImc = usuario.IMC switch
         {
             < 18.5 => "Bajo peso",
@@ -69,7 +50,10 @@ public class DashboardController
         return m;
     }
 
-    public MetricasGlobalesGimnasio CalcularMetricasGlobales(List<UsuarioBasico> usuarios, List<Entrenador> entrenadores, List<ClaseGrupal> clases)
+    public MetricasGlobalesGimnasio CalcularMetricasGlobales(
+        List<UsuarioBasico> usuarios,
+        List<Entrenador> entrenadores,
+        List<ClaseGrupal> clases)
     {
         var m = new MetricasGlobalesGimnasio
         {
@@ -94,5 +78,67 @@ public class DashboardController
         }
 
         return m;
+    }
+
+    /// <summary>
+    /// Obtiene los 10 miembros con mayor cantidad de visitas en el rango especificado (PBI 1.6.2).
+    /// </summary>
+    public static (bool EsValido, string Mensaje, List<TopUsuarioReporte> Reporte) ObtenerTop10Visitantes(
+        List<UsuarioBasico> usuarios,
+        DateTime fechaInicio,
+        DateTime fechaFin)
+    {
+        if (fechaFin.Date < fechaInicio.Date)
+        {
+            return (false, "La fecha final no puede ser menor que la fecha inicial.", new List<TopUsuarioReporte>());
+        }
+
+        var resultado = usuarios
+            .Select(u => CrearFilaReporte(u, fechaInicio.Date, fechaFin.Date))
+            .OrderByDescending(r => r.CantidadVisitas)
+            .ThenByDescending(r => r.CaloriasPeriodo)
+            .Take(10)
+            .ToList();
+
+        return (true, "Top 10 visitantes generado correctamente.", resultado);
+    }
+
+    /// <summary>
+    /// Obtiene los 10 miembros con menor asistencia / mayor ausentismo en el rango especificado (PBI 1.6.2).
+    /// </summary>
+    public static (bool EsValido, string Mensaje, List<TopUsuarioReporte> Reporte) ObtenerTop10Ausentes(
+        List<UsuarioBasico> usuarios,
+        DateTime fechaInicio,
+        DateTime fechaFin)
+    {
+        if (fechaFin.Date < fechaInicio.Date)
+        {
+            return (false, "La fecha final no puede ser menor que la fecha inicial.", new List<TopUsuarioReporte>());
+        }
+
+        var resultado = usuarios
+            .Select(u => CrearFilaReporte(u, fechaInicio.Date, fechaFin.Date))
+            .OrderBy(r => r.CantidadVisitas)
+            .ThenByDescending(r => r.DiasInactivo)
+            .Take(10)
+            .ToList();
+
+        return (true, "Top 10 ausentes generado correctamente.", resultado);
+    }
+
+    private static TopUsuarioReporte CrearFilaReporte(UsuarioBasico usuario, DateTime inicio, DateTime fin)
+    {
+        var enRango = usuario.HistorialAsistencias
+            .Where(a => a.FechaParsed.Date >= inicio && a.FechaParsed.Date <= fin)
+            .ToList();
+
+        return new TopUsuarioReporte
+        {
+            UsuarioId = usuario.Id,
+            NombreCompleto = usuario.NombreCompleto,
+            CantidadVisitas = enRango.Count,
+            DiasInactivo = usuario.DiasDesdeUltimoEntrenamiento(),
+            CaloriasPeriodo = enRango.Sum(a => a.CaloriasQuemadas)
+        };
     }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using FitCR.Data;
 using FitCR.Models;
 
@@ -20,8 +21,13 @@ public class ClaseController
         return _repositorio.ObtenerClasesGrupales();
     }
 
-    public (bool Exito, string Mensaje) GuardarClase(ClaseGrupal clase)
+    public (bool Exito, string Mensaje) GuardarClase(ClaseGrupal clase, Persona? solicitante = null)
     {
+        if (solicitante is Entrenador ent && !ent.PuedeProgramarClasesGrupales())
+        {
+            return (false, "Solo un Entrenador de Gimnasio o Administrador puede programar clases grupales.");
+        }
+
         if (string.IsNullOrWhiteSpace(clase.Nombre))
             return (false, "El nombre de la clase grupal es obligatorio.");
 
@@ -36,10 +42,21 @@ public class ClaseController
 
         if (string.IsNullOrWhiteSpace(clase.Id))
         {
-            clase.Id = $"CLS-{Guid.NewGuid().ToString()[..6].ToUpper()}";
+            clase.Id = $"CLS-{Guid.NewGuid().ToString()[..6].ToUpper(CultureInfo.InvariantCulture)}";
         }
 
         _repositorio.GuardarClase(clase);
+
+        if (!string.IsNullOrWhiteSpace(clase.EntrenadorId))
+        {
+            var instructor = _repositorio.ObtenerEntrenadores().Find(e => e.Id == clase.EntrenadorId);
+            if (instructor is EntrenadorGimnasio eg && !eg.ClasesImpartidasIds.Contains(clase.Id))
+            {
+                eg.ClasesImpartidasIds.Add(clase.Id);
+                _repositorio.GuardarEntrenador(eg);
+            }
+        }
+
         return (true, $"Clase '{clase.Nombre}' programada correctamente para el {clase.Dia} a las {clase.Hora}.");
     }
 
@@ -49,15 +66,14 @@ public class ClaseController
         if (clase == null) return (false, "La clase especificada no existe.");
 
         if (clase.Inscritos.Contains(usuarioId))
-            return (false, "El usuario ya se encuentra inscrito en esta sesión.");
+            return (false, "El usuario ya se encuentra inscrito en esta sesion.");
 
         if (!clase.HayCupo)
-            return (false, "El aforo máximo para esta clase está completo. No quedan cupos.");
+            return (false, "El aforo maximo para esta clase esta completo. No quedan cupos.");
 
         clase.InscribirUsuario(usuarioId);
         _repositorio.GuardarClase(clase);
 
-        // Notificar al usuario
         var usuario = _repositorio.ObtenerUsuarios().Find(u => u.Id == usuarioId);
         if (usuario != null)
         {
@@ -69,7 +85,22 @@ public class ClaseController
             _repositorio.GuardarUsuario(usuario);
         }
 
-        return (true, "Inscripción confirmada satisfactoriamente.");
+        // Notificar al entrenador de gimnasio asignado
+        var instructor = _repositorio.ObtenerEntrenadores().Find(e => e.Id == clase.EntrenadorId);
+        if (instructor != null)
+        {
+            var detalle = clase.HayCupo
+                ? $"Nueva reserva de {usuario?.NombreCompleto ?? usuarioId} en {clase.Nombre}. Cupos restantes: {clase.CuposDisponibles}."
+                : $"Aforo completo alcanzado en {clase.Nombre} ({clase.CupoMaximo}/{clase.CupoMaximo}).";
+            instructor.Notificaciones.Insert(0, new Notificacion
+            {
+                Titulo = $"Actualizacion de clase: {clase.Nombre}",
+                Mensaje = detalle
+            });
+            _repositorio.GuardarEntrenador(instructor);
+        }
+
+        return (true, "Inscripcion confirmada satisfactoriamente.");
     }
 
     public (bool Exito, string Mensaje) CancelarInscripcion(string claseId, string usuarioId)
@@ -81,6 +112,6 @@ public class ClaseController
             return (false, "El usuario no estaba registrado en la lista de asistencia.");
 
         _repositorio.GuardarClase(clase);
-        return (true, "Cancelación de cupo realizada exitosamente.");
+        return (true, "Cancelacion de cupo realizada exitosamente.");
     }
 }
