@@ -1,0 +1,25 @@
+@inject SesionFitService Sesion
+
+<nav class="fit-nav">
+    <NavLink href="/" Match="NavLinkMatch.All" class="fit-nav-link">
+        Panel Principal
+    </NavLink>
+    <NavLink href="/miembros" class="fit-nav-link">
+        @(Sesion.EsMiembro ? "Mi Perfil y Mediciones" : (Sesion.EsAdministrador ? "Mantenimiento de Usuarios" : "Monitoreo y Metas"))
+    </NavLink>
+    <NavLink href="/rutinas" class="fit-nav-link">
+        Rutinas y Cargas
+    </NavLink>
+    <NavLink href="/clases" class="fit-nav-link">
+        Clases Grupales
+    </NavLink>
+    <NavLink href="/pagos" class="fit-nav-link">
+        @(Sesion.EsAdministrador ? "Pagos y Facturas" : "Mis Pagos y Facturas")
+    </NavLink>
+    <NavLink href="/gamificacion" class="fit-nav-link">
+        Insignias y Top 10
+    </NavLink>
+    <NavLink href="/notificaciones" class="fit-nav-link">
+        Notificaciones
+    </NavLink>
+</nav>

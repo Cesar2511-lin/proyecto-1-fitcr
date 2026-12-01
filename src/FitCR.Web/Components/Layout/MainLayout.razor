@@ -1,0 +1,92 @@
+@inherits LayoutComponentBase
+@inject SesionFitService Sesion
+@inject UsuarioController UsuarioCtrl
+@implements IDisposable
+
+<div class="fit-shell">
+    @if (Sesion.EstaAutenticado)
+    {
+        <aside class="fit-sidebar">
+            <div class="fit-brand">
+                <div class="fit-brand-title">Fit.CR v2</div>
+                <div class="fit-brand-sub">Plataforma Web Blazor</div>
+            </div>
+            <NavMenu />
+            <div class="fit-user-footer">
+                <div class="fit-user-name">@Sesion.UsuarioAutenticado?.NombreCompleto</div>
+                <div class="fit-user-role">@Sesion.UsuarioAutenticado?.Rol</div>
+                <button class="btn btn-outline btn-sm btn-block mt-2" @onclick="CerrarSesion">Cerrar Sesion</button>
+            </div>
+        </aside>
+    }
+
+    <main class="fit-main">
+        @if (Sesion.EstaAutenticado && (Sesion.EsAdministrador || Sesion.EsEntrenador))
+        {
+            <header class="fit-topbar">
+                <div>
+                    <strong>@ObtenerTituloRol()</strong>
+                    <span class="muted ml-2">
+                        @(Sesion.UsuarioAutenticado is Entrenador ent ? ent.ObtenerResumenOperativo() : "Gobernanza Global Fit.CR")
+                    </span>
+                </div>
+                <div class="topbar-selector">
+                    <label for="selMiembroGlobal">Miembro activo:</label>
+                    <select id="selMiembroGlobal" value="@(Sesion.MiembroActivo?.Id ?? "")" @onchange="CambiarMiembroActivo">
+                        <option value="">-- Ninguno (Vista General) --</option>
+                        @foreach (var u in ObtenerMiembrosSelector())
+                        {
+                            <option value="@u.Id">@u.NombreCompleto (@(Sesion.EsAdministrador ? u.Cedula : u.ObjetivoFitness))</option>
+                        }
+                    </select>
+                </div>
+            </header>
+        }
+
+        <div class="fit-content">
+            @Body
+        </div>
+    </main>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Sesion.OnCambioEstado += ManejarCambioEstado;
+    }
+
+    private void ManejarCambioEstado() => InvokeAsync(StateHasChanged);
+
+    private string ObtenerTituloRol()
+    {
+        if (Sesion.UsuarioAutenticado is Entrenador ent)
+        {
+            return ent.ObtenerDescripcionRol();
+        }
+        return "Panel Ejecutivo de Administracion";
+    }
+
+    private List<UsuarioBasico> ObtenerMiembrosSelector()
+    {
+        if (Sesion.UsuarioAutenticado is Entrenador ent)
+        {
+            return UsuarioCtrl.ListarMiembrosParaEntrenador(ent, soloAsignados: Sesion.EsEntrenadorPersonal);
+        }
+        return UsuarioCtrl.ListarUsuarios();
+    }
+
+    private void CambiarMiembroActivo(ChangeEventArgs e)
+    {
+        Sesion.SeleccionarMiembro(e.Value?.ToString());
+    }
+
+    private void CerrarSesion()
+    {
+        Sesion.CerrarSesion();
+    }
+
+    public void Dispose()
+    {
+        Sesion.OnCambioEstado -= ManejarCambioEstado;
+    }
+}

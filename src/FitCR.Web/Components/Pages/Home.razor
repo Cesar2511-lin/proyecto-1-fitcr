@@ -1,0 +1,470 @@
+@page "/"
+@inject SesionFitService Sesion
+@inject UsuarioController UsuarioCtrl
+@inject DashboardController DashboardCtrl
+@inject GamificacionController GamificacionCtrl
+@inject ClaseController ClaseCtrl
+@inject PagoController PagoCtrl
+@inject NavigationManager Nav
+
+@if (Sesion.UsuarioPendienteCambioClave != null)
+{
+    <div class="login-shell">
+        <div class="card">
+            <h2>Cambio Obligatorio de Contraseña</h2>
+            <p class="muted">
+                Primer ingreso o restablecimiento para <strong>@Sesion.UsuarioPendienteCambioClave.NombreCompleto</strong>.
+                Defina y confirme su nueva contraseña personal antes de continuar.
+            </p>
+            @if (!string.IsNullOrEmpty(_mensajeLogin))
+            {
+                <div class="alert alert-error">@_mensajeLogin</div>
+            }
+            <div class="form-field">
+                <label>Nueva Contraseña (min. 6 caracteres)</label>
+                <input type="password" @bind="_clavePrimerInicio" />
+            </div>
+            <div class="form-field">
+                <label>Confirmar Contraseña</label>
+                <input type="password" @bind="_confirmarPrimerInicio" />
+            </div>
+            <div class="actions-row mt-3">
+                <button class="btn btn-primary" @onclick="ConfirmarPrimerInicio">Confirmar e Ingresar</button>
+                <button class="btn btn-secondary" @onclick="CancelarPrimerInicio">Cancelar</button>
+            </div>
+        </div>
+    </div>
+}
+else if (!Sesion.EstaAutenticado)
+{
+    <div class="login-shell">
+        <div class="card">
+            <h2>Fit.CR v2 - Acceso al Sistema</h2>
+            <p class="muted">Plataforma Web de Gestion Fitness (Blazor + SQLite EF Core)</p>
+
+            <div class="actions-row mt-2">
+                <button class="btn @(_modoRegistro ? "btn-secondary" : "btn-primary")" @onclick="() => _modoRegistro = false">Iniciar Sesion</button>
+                <button class="btn @(_modoRegistro ? "btn-primary" : "btn-secondary")" @onclick="() => _modoRegistro = true">Registrarse como Nuevo Miembro</button>
+            </div>
+
+            @if (!string.IsNullOrEmpty(_mensajeLogin))
+            {
+                <div class="alert @(_loginExito ? "alert-success" : "alert-error") mt-3">@_mensajeLogin</div>
+            }
+
+            @if (!_modoRegistro)
+            {
+                <div class="mt-3">
+                    <div class="form-field">
+                        <label>Cedula o Correo Electronico</label>
+                        <input @bind="_credencial" placeholder="Ej: admin@fitcr.com o 1-1111-0001" />
+                    </div>
+                    <div class="form-field">
+                        <label>Contraseña</label>
+                        <input type="password" @bind="_contrasena" />
+                    </div>
+                    <div class="form-field">
+                        <label>Acceso rapido de demostracion por rol</label>
+                        <select @onchange="SeleccionarPerfilDemo">
+                            <option value="">-- Seleccionar perfil para prueba --</option>
+                            <option value="admin@fitcr.com">[Administrador] Administracion General Fit.CR</option>
+                            @foreach (var ent in UsuarioCtrl.ListarEntrenadores())
+                            {
+                                var tipo = ent is EntrenadorPersonal ? "Entrenador Personal" : "Entrenador de Gimnasio";
+                                <option value="@ent.Correo">[@tipo] @ent.NombreCompleto</option>
+                            }
+                            @foreach (var u in UsuarioCtrl.ListarUsuarios().Take(6))
+                            {
+                                <option value="@u.Cedula">[Miembro] @u.NombreCompleto (@u.Cedula)</option>
+                            }
+                        </select>
+                    </div>
+                    <button class="btn btn-primary btn-block mt-2" @onclick="IniciarSesion">Ingresar al Sistema</button>
+                </div>
+            }
+            else
+            {
+                <div class="mt-3">
+                    <div class="form-grid">
+                        <div class="form-field"><label>Nombre</label><input @bind="_regNombre" /></div>
+                        <div class="form-field"><label>Apellidos</label><input @bind="_regApellidos" /></div>
+                        <div class="form-field"><label>Cedula</label><input @bind="_regCedula" /></div>
+                        <div class="form-field"><label>Correo</label><input @bind="_regCorreo" /></div>
+                        <div class="form-field"><label>Contraseña</label><input type="password" @bind="_regClave" /></div>
+                        <div class="form-field"><label>Confirmar Contraseña</label><input type="password" @bind="_regClaveConf" /></div>
+                        <div class="form-field"><label>Edad</label><input type="number" min="12" max="100" @bind="_regEdad" /></div>
+                        <div class="form-field"><label>Peso (kg)</label><input type="number" step="0.1" min="30" max="300" @bind="_regPeso" /></div>
+                        <div class="form-field"><label>Altura (m)</label><input type="number" step="0.01" min="1.0" max="2.5" @bind="_regAltura" /></div>
+                        <div class="form-field">
+                            <label>Objetivo Fitness</label>
+                            <select @bind="_regObjetivo">
+                                @foreach (var obj in FabricaEstrategiasRutina.ObtenerObjetivosDisponibles())
+                                {
+                                    <option value="@obj">@obj</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <button class="btn btn-success btn-block mt-2" @onclick="RegistrarMiembro">Completar Registro</button>
+                </div>
+            }
+        </div>
+    </div>
+}
+else if (Sesion.MiembroActivo != null)
+{
+    var miembro = Sesion.MiembroActivo;
+    var metricas = DashboardCtrl.CalcularMetricasEnRango(miembro, _fechaInicio, _fechaFin);
+
+    <div class="card">
+        <div class="actions-row" style="justify-content: space-between;">
+            <div>
+                <h2 style="margin-bottom:4px;">Resumen Fisico: @miembro.NombreCompleto</h2>
+                <span class="muted">
+                    Identificacion: @(Sesion.EsAdministrador || Sesion.EsMiembro ? miembro.Cedula : "Dato Protegido")
+                    | Estado: @miembro.Estado | Objetivo: @metricas.ObjetivoFitness
+                </span>
+            </div>
+            <div class="actions-row">
+                <input type="date" @bind="_fechaInicio" />
+                <input type="date" @bind="_fechaFin" />
+                <button class="btn btn-success btn-sm" @onclick="RegistrarAsistenciaHoy">Registrar Asistencia Hoy</button>
+            </div>
+        </div>
+        @if (!string.IsNullOrEmpty(_mensajePanel))
+        {
+            <div class="alert alert-info mt-2">@_mensajePanel</div>
+        }
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-title">Adherencia Periodo</div>
+            <div class="kpi-value">@metricas.AdherenciaSemanalPct%</div>
+            <div class="kpi-sub">Meta: @miembro.FrecuenciaSemanalObjetivo dias/sem</div>
+        </div>
+        <div class="kpi-card green">
+            <div class="kpi-title">Volumen Real Levantado</div>
+            <div class="kpi-value">@metricas.VolumenTotalLevantadoKg.ToString("N0") kg</div>
+            <div class="kpi-sub">Programado en rutinas: @metricas.VolumenProgramadoKg.ToString("N0") kg</div>
+        </div>
+        <div class="kpi-card amber">
+            <div class="kpi-title">Calorias Quemadas</div>
+            <div class="kpi-value">@metricas.CaloriasTotalesQuemadas.ToString("N0") kcal</div>
+            <div class="kpi-sub">Rango seleccionado</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-title">Indice de Masa Corporal</div>
+            <div class="kpi-value">@metricas.ImcActual.ToString("F1")</div>
+            <div class="kpi-sub">@metricas.ClasificacionImc</div>
+        </div>
+        <div class="kpi-card @(metricas.DiasInactividad > 7 ? "red" : "green")">
+            <div class="kpi-title">Dias Inactivo</div>
+            <div class="kpi-value">@metricas.DiasInactividad dias</div>
+            <div class="kpi-sub">@(miembro.HistorialAsistencias.Count == 0 ? "Usuario nuevo sin sesiones" : "Desde ultima visita")</div>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="card">
+            <h3>Metas Adaptadas y Composicion</h3>
+            <p><strong>Peso actual:</strong> @miembro.PesoKg.ToString("F1") kg (Meta: @miembro.PesoObjetivoKg.ToString("F1") kg)</p>
+            <p><strong>% Grasa actual:</strong> @miembro.PorcentajeGrasaActual.ToString("F1")% (Meta: @miembro.GrasaObjetivoPct.ToString("F1")%)</p>
+            <p><strong>% Musculo actual:</strong> @miembro.PorcentajeMusculoActual.ToString("F1")% (Meta: @miembro.MusculoObjetivoPct.ToString("F1")%)</p>
+            <p><strong>Visitas esta semana:</strong> @miembro.VisitasSemanaActual()</p>
+        </div>
+        <div class="card">
+            <h3>Diagnostico Preventivo</h3>
+            @if (metricas.DiasInactividad > 7)
+            {
+                <div class="alert alert-error">
+                    Se registran @metricas.DiasInactividad dias consecutivos sin entrenamiento. Se recomienda retomar la asistencia.
+                </div>
+            }
+            else if (miembro.HistorialAsistencias.Count == 0)
+            {
+                <div class="alert alert-info">
+                    Miembro recien registrado: inicia con 0 dias inactivos y 0 kg levantados reales hasta registrar su primera sesion.
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-success">
+                    Ritmo regular de asistencia (@metricas.AdherenciaSemanalPct%). Objetivo activo: @metricas.ObjetivoFitness.
+                </div>
+            }
+        </div>
+    </div>
+}
+else if (Sesion.UsuarioAutenticado is EntrenadorPersonal entPersonal)
+{
+    var clientes = UsuarioCtrl.ListarMiembrosParaEntrenador(entPersonal, true);
+    <div class="card">
+        <h2>Panel de Entrenador Personal (1 a 1)</h2>
+        <p>@entPersonal.ObtenerDescripcionRol() | Especialidad: <strong>@entPersonal.Especialidad</strong> | Tarifa: <strong>@entPersonal.TarifaHora.ToString("N0") CRC/h</strong></p>
+        <p class="muted">Como Entrenador Personal puedes adaptar metricas objetivo por cliente y variar sus rutinas segun sus metas en la pestaña Monitoreo y Rutinas.</p>
+    </div>
+
+    <div class="card">
+        <h3>Mis Clientes Asignados (@clientes.Count)</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Atleta</th><th>Objetivo</th><th>Peso / Meta</th><th>IMC</th><th>Dias Inactivo</th><th>Accion</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in clientes)
+                    {
+                        <tr>
+                            <td>@c.NombreCompleto</td>
+                            <td><span class="badge badge-blue">@c.ObjetivoFitness</span></td>
+                            <td>@c.PesoKg.ToString("F1") / @c.PesoObjetivoKg.ToString("F1") kg</td>
+                            <td>@c.IMC.ToString("F1")</td>
+                            <td>@c.DiasDesdeUltimoEntrenamiento() dias</td>
+                            <td><button class="btn btn-primary btn-sm" @onclick="() => SeleccionarYIr(c.Id)">Monitorear</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+else if (Sesion.UsuarioAutenticado is EntrenadorGimnasio entGimnasio)
+{
+    var clases = ClaseCtrl.ListarClases().Where(c => c.EntrenadorId == entGimnasio.Id).ToList();
+    var miembrosSala = UsuarioCtrl.ListarMiembrosParaEntrenador(entGimnasio, true);
+    <div class="card">
+        <h2>Panel de Entrenador de Gimnasio (Planta y Clases)</h2>
+        <p>@entGimnasio.ObtenerDescripcionRol() | Turno: <strong>@entGimnasio.Turno</strong></p>
+        <p class="muted">Como Entrenador de Gimnasio gestionas clases grupales, aforo y atencion general en sala para miembros sin entrenador personal privado.</p>
+    </div>
+
+    <div class="grid-2">
+        <div class="card">
+            <h3>Mis Clases Grupales (@clases.Count)</h3>
+            <table>
+                <thead><tr><th>Clase</th><th>Horario</th><th>Aforo</th></tr></thead>
+                <tbody>
+                    @foreach (var cl in clases)
+                    {
+                        <tr>
+                            <td>@cl.Nombre</td>
+                            <td>@cl.Dia @cl.Hora</td>
+                            <td>@cl.Inscritos.Count / @cl.CupoMaximo</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h3>Miembros en Atencion de Sala (@miembrosSala.Count)</h3>
+            <table>
+                <thead><tr><th>Atleta</th><th>Objetivo</th><th>Accion</th></tr></thead>
+                <tbody>
+                    @foreach (var u in miembrosSala.Take(10))
+                    {
+                        <tr>
+                            <td>@u.NombreCompleto</td>
+                            <td>@u.ObjetivoFitness</td>
+                            <td><button class="btn btn-primary btn-sm" @onclick="() => SeleccionarYIr(u.Id)">Evaluar</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+else if (Sesion.EsAdministrador)
+{
+    var usuarios = UsuarioCtrl.ListarUsuarios();
+    var entrenadores = UsuarioCtrl.ListarEntrenadores();
+    var clases = ClaseCtrl.ListarClases();
+    var pagos = PagoCtrl.ListarPagos();
+    var g = DashboardCtrl.CalcularMetricasGlobales(usuarios, entrenadores, clases);
+    var pagosAlerta = pagos.Count(p => p.RequiereAvisoCobro(5));
+
+    <div class="card">
+        <h2>Consola Ejecutiva de Administracion Fit.CR</h2>
+        <p class="muted">Resumen consolidado en tiempo real sobre base de datos relacional SQLite.</p>
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-title">Miembros Registrados</div>
+            <div class="kpi-value">@g.TotalMiembros</div>
+            <div class="kpi-sub">Activos: @g.MiembrosActivos | Inactivos: @g.MiembrosInactivos | Bloqueados: @g.MiembrosBloqueados</div>
+        </div>
+        <div class="kpi-card green">
+            <div class="kpi-title">Cuerpo de Entrenadores</div>
+            <div class="kpi-value">@g.TotalEntrenadores</div>
+            <div class="kpi-sub">Personales: @g.EntrenadoresPersonales | Gimnasio: @g.EntrenadoresGimnasio</div>
+        </div>
+        <div class="kpi-card amber">
+            <div class="kpi-title">Cobros por Vencer / Vencidos</div>
+            <div class="kpi-value">@pagosAlerta</div>
+            <div class="kpi-sub">Ventana de alerta &lt;= 5 dias</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-title">Ocupacion en Clases</div>
+            <div class="kpi-value">@g.OcupacionAforoPct%</div>
+            <div class="kpi-sub">@g.CuposOcupados / @g.CuposTotales cupos en @g.ClasesProgramadas clases</div>
+        </div>
+    </div>
+}
+
+@code {
+    private string _credencial = string.Empty;
+    private string _contrasena = string.Empty;
+    private string _mensajeLogin = string.Empty;
+    private bool _loginExito;
+    private bool _modoRegistro;
+
+    private string _clavePrimerInicio = string.Empty;
+    private string _confirmarPrimerInicio = string.Empty;
+
+    private string _regNombre = string.Empty;
+    private string _regApellidos = string.Empty;
+    private string _regCedula = string.Empty;
+    private string _regCorreo = string.Empty;
+    private string _regClave = string.Empty;
+    private string _regClaveConf = string.Empty;
+    private int _regEdad = 25;
+    private double _regPeso = 70.0;
+    private double _regAltura = 1.70;
+    private string _regObjetivo = "Adaptacion";
+
+    private DateTime _fechaInicio = DateTime.Today.AddDays(-30);
+    private DateTime _fechaFin = DateTime.Today;
+    private string _mensajePanel = string.Empty;
+
+    private void SeleccionarPerfilDemo(ChangeEventArgs e)
+    {
+        var val = e.Value?.ToString() ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(val))
+        {
+            _credencial = val;
+            _contrasena = "FitCR2026!";
+            _mensajeLogin = string.Empty;
+        }
+    }
+
+    private void IniciarSesion()
+    {
+        var (exito, requiereCambio, mensaje) = Sesion.IniciarSesion(_credencial, _contrasena);
+        _loginExito = exito && !requiereCambio;
+        _mensajeLogin = exito && !requiereCambio ? string.Empty : mensaje;
+    }
+
+    private void ConfirmarPrimerInicio()
+    {
+        var (exito, mensaje) = Sesion.CompletarCambioClavePrimerInicio(_clavePrimerInicio, _confirmarPrimerInicio);
+        if (!exito)
+        {
+            _mensajeLogin = mensaje;
+            return;
+        }
+
+        _clavePrimerInicio = string.Empty;
+        _confirmarPrimerInicio = string.Empty;
+        _mensajeLogin = string.Empty;
+    }
+
+    private void CancelarPrimerInicio()
+    {
+        Sesion.CancelarCambioPrimerInicio();
+        _mensajeLogin = string.Empty;
+    }
+
+    private void RegistrarMiembro()
+    {
+        var (claveValida, msgClave) = UsuarioController.ValidarContrasenaYConfirmacion(_regClave, _regClaveConf);
+        if (!claveValida)
+        {
+            _loginExito = false;
+            _mensajeLogin = msgClave;
+            return;
+        }
+
+        var hoy = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var nuevo = new UsuarioBasico
+        {
+            Id = $"USR-{DateTime.Now.Ticks % 100000}",
+            Nombre = _regNombre.Trim(),
+            Apellidos = _regApellidos.Trim(),
+            Cedula = _regCedula.Trim(),
+            Correo = _regCorreo.Trim(),
+            Contrasena = _regClave.Trim(),
+            RequiereCambioContrasena = false,
+            FechaRegistro = hoy,
+            Edad = _regEdad,
+            PesoKg = _regPeso,
+            AlturaM = _regAltura,
+            ObjetivoFitness = _regObjetivo,
+            PesoObjetivoKg = _regPeso,
+            Estado = "Activo"
+        };
+        nuevo.ActualizarIMC();
+        nuevo.HistorialMediciones.Add(new Medicion
+        {
+            Fecha = hoy,
+            PesoKg = nuevo.PesoKg,
+            AlturaM = nuevo.AlturaM,
+            PorcentajeGrasa = nuevo.PorcentajeGrasaActual,
+            PorcentajeMusculo = nuevo.PorcentajeMusculoActual,
+            IMC = nuevo.IMC,
+            Observaciones = "Medicion inicial de registro"
+        });
+        nuevo.Insignias.Add(new Insignia
+        {
+            Id = "INS-01",
+            Nombre = "Bienvenida a Fit.CR",
+            Descripcion = "Registro formal completado en el gimnasio.",
+            Tipo = "Logro",
+            FechaObtencion = hoy
+        });
+        nuevo.Notificaciones.Add(new Notificacion
+        {
+            Titulo = "Bienvenido a Fit.CR",
+            Mensaje = "Tu cuenta ha sido activada correctamente."
+        });
+
+        var rutina = RutinaController.ConstruirVariantePorObjetivo(nuevo, _regObjetivo, "Lunes", $"Rutina Inicial - {_regObjetivo}");
+        nuevo.Rutinas.Add(rutina);
+
+        var (valido, mensaje) = UsuarioCtrl.ValidarYGuardarUsuario(nuevo);
+        _loginExito = valido;
+        _mensajeLogin = valido ? "Registro completado. Ahora puedes iniciar sesion con tu cedula o correo." : mensaje;
+        if (valido)
+        {
+            _credencial = nuevo.Cedula;
+            _contrasena = string.Empty;
+            _modoRegistro = false;
+        }
+    }
+
+    private void RegistrarAsistenciaHoy()
+    {
+        if (Sesion.MiembroActivo == null) return;
+        var miembro = Sesion.MiembroActivo;
+        var vol = miembro.Rutinas.FirstOrDefault()?.VolumenTotalKg ?? 0;
+
+        miembro.HistorialAsistencias.Add(new Asistencia
+        {
+            Fecha = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            MinutosEntrenamiento = 60,
+            CaloriasQuemadas = 420,
+            VolumenLevantadoKg = vol
+        });
+
+        UsuarioCtrl.ValidarYGuardarUsuario(miembro);
+        GamificacionCtrl.EvaluarInsignias(miembro);
+        Sesion.RefrescarDatos();
+        _mensajePanel = "Asistencia registrada hoy. Metricas e insignias actualizadas en base de datos.";
+    }
+
+    private void SeleccionarYIr(string usuarioId)
+    {
+        Sesion.SeleccionarMiembro(usuarioId);
+        Nav.NavigateTo("/miembros");
+    }
+}

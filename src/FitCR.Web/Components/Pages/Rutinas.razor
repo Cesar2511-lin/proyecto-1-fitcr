@@ -1,0 +1,249 @@
+@page "/rutinas"
+@inject SesionFitService Sesion
+@inject RutinaController RutinaCtrl
+
+@if (!Sesion.EstaAutenticado)
+{
+    <div class="alert alert-error">Inicie sesion para consultar las rutinas de entrenamiento.</div>
+}
+else if (Sesion.MiembroActivo == null)
+{
+    <div class="card">
+        <h2>Rutinas y Progresion de Cargas</h2>
+        <p class="muted">Seleccione un miembro en la barra superior o desde el monitoreo para revisar o variar sus rutinas.</p>
+    </div>
+}
+else
+{
+    var miembro = Sesion.MiembroActivo;
+    var rutinasMostradas = _verTodas ? miembro.Rutinas : RutinaController.ObtenerUltimasRutinas(miembro, 5);
+    var aumentos = RutinaController.ObtenerControlAumentos(miembro);
+
+    <div class="card">
+        <div class="actions-row" style="justify-content: space-between;">
+            <div>
+                <h2 style="margin-bottom:4px;">Rutinas de @miembro.NombreCompleto (@miembro.ObjetivoFitness)</h2>
+                <span class="muted">Mostrando @(_verTodas ? "todas las rutinas" : "ultimas 5 rutinas asignadas")</span>
+            </div>
+            <label><input type="checkbox" @bind="_verTodas" /> Ver historial completo</label>
+        </div>
+        @if (!string.IsNullOrEmpty(_mensaje))
+        {
+            <div class="alert @(_exito ? "alert-success" : "alert-error") mt-2">@_mensaje</div>
+        }
+    </div>
+
+    <div class="grid-2">
+        <div class="card">
+            <h3>Lista de Rutinas (@rutinasMostradas.Count)</h3>
+            <table>
+                <thead><tr><th>Nombre</th><th>Dia</th><th>Objetivo</th><th>Volumen</th><th>Vence</th><th>Accion</th></tr></thead>
+                <tbody>
+                    @foreach (var r in rutinasMostradas)
+                    {
+                        <tr>
+                            <td>@r.Nombre</td>
+                            <td>@r.DiaSemana</td>
+                            <td><span class="badge badge-blue">@r.Objetivo</span></td>
+                            <td>@r.VolumenTotalKg.ToString("N0") kg</td>
+                            <td>@r.FechaVencimiento</td>
+                            <td class="actions-row">
+                                <button class="btn btn-primary btn-sm" @onclick="() => _rutinaSeleccionada = r">Ver</button>
+                                @if (Sesion.EsEntrenador || Sesion.EsAdministrador)
+                                {
+                                    <button class="btn btn-danger btn-sm" @onclick="() => EliminarRutina(r.Id)">Quitar</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <h4 class="mt-3">Control de Aumentos de Carga</h4>
+            <ul>
+                @foreach (var linea in aumentos)
+                {
+                    <li>@linea</li>
+                }
+            </ul>
+        </div>
+
+        <div class="card">
+            <h3>Detalle de Ejercicios</h3>
+            @{
+                var activa = _rutinaSeleccionada ?? rutinasMostradas.FirstOrDefault();
+            }
+            @if (activa != null)
+            {
+                <p><strong>@activa.Nombre</strong> | Duracion: @activa.DuracionMinutos min | Calorias: @activa.CaloriasTotales kcal</p>
+                <table>
+                    <thead><tr><th>Ejercicio</th><th>Series</th><th>Reps</th><th>Carga</th><th>Descanso</th><th>Volumen</th></tr></thead>
+                    <tbody>
+                        @foreach (var ej in activa.Ejercicios)
+                        {
+                            <tr>
+                                <td>@ej.Nombre</td>
+                                <td>@ej.Series</td>
+                                <td>@ej.Repeticiones</td>
+                                <td>@ej.PesoKg kg</td>
+                                <td>@ej.DescansoSeg s</td>
+                                <td>@ej.VolumenLevantadoKg.ToString("N0") kg</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+
+    @if (Sesion.EsEntrenador || Sesion.EsAdministrador)
+    {
+        <div class="card">
+            <h3>Variar o Crear Rutina segun Resultados Deseados (Patron Strategy)</h3>
+            <div class="form-grid">
+                <div class="form-field">
+                    <label>Resultado / Objetivo de la Persona</label>
+                    <select @bind="_nuevoObjetivo">
+                        @foreach (var obj in FabricaEstrategiasRutina.ObtenerObjetivosDisponibles())
+                        {
+                            <option value="@obj">@obj</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label>Dia</label>
+                    <select @bind="_nuevoDia">
+                        <option>Lunes</option><option>Martes</option><option>Miercoles</option>
+                        <option>Jueves</option><option>Viernes</option><option>Sabado</option><option>Domingo</option>
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label>Nombre de Rutina</label>
+                    <input @bind="_nuevoNombreRutina" />
+                </div>
+                <div class="form-field">
+                    <label>Fecha Vencimiento</label>
+                    <input type="date" @bind="_fechaVencimiento" />
+                </div>
+            </div>
+
+            <div class="actions-row mt-2">
+                <button class="btn btn-primary" @onclick="GenerarVariantePorObjetivo">Generar Variante Sugerida por Objetivo</button>
+                <button class="btn btn-success" @onclick="GuardarNuevaRutina">Guardar y Asignar Rutina</button>
+            </div>
+
+            <div class="form-grid mt-3">
+                <div class="form-field"><label>Agregar Ejercicio</label><input @bind="_ejNombre" /></div>
+                <div class="form-field"><label>Series</label><input type="number" min="1" @bind="_ejSeries" /></div>
+                <div class="form-field"><label>Repeticiones</label><input type="number" min="1" @bind="_ejReps" /></div>
+                <div class="form-field"><label>Carga (kg)</label><input type="number" step="0.5" min="0" @bind="_ejPeso" /></div>
+                <div class="form-field"><label>Descanso (s)</label><input type="number" min="10" @bind="_ejDescanso" /></div>
+            </div>
+            <button class="btn btn-secondary btn-sm" @onclick="AgregarEjercicioManual">Agregar Ejercicio a la Propuesta</button>
+
+            @if (_ejerciciosBorrador.Count > 0)
+            {
+                <div class="table-wrap mt-2">
+                    <table>
+                        <thead><tr><th>Ejercicio</th><th>Series</th><th>Reps</th><th>Carga (kg)</th><th>Descanso (s)</th><th>Quitar</th></tr></thead>
+                        <tbody>
+                            @foreach (var ej in _ejerciciosBorrador)
+                            {
+                                <tr>
+                                    <td>@ej.Nombre</td>
+                                    <td><input type="number" min="1" style="width:65px" @bind="ej.Series" /></td>
+                                    <td><input type="number" min="1" style="width:65px" @bind="ej.Repeticiones" /></td>
+                                    <td><input type="number" step="0.5" style="width:80px" @bind="ej.PesoKg" /></td>
+                                    <td><input type="number" min="10" style="width:70px" @bind="ej.DescansoSeg" /></td>
+                                    <td><button class="btn btn-danger btn-sm" @onclick="() => _ejerciciosBorrador.Remove(ej)">X</button></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private bool _verTodas;
+    private Rutina? _rutinaSeleccionada;
+    private string _mensaje = string.Empty;
+    private bool _exito;
+
+    private string _nuevoObjetivo = "Hipertrofia";
+    private string _nuevoDia = "Lunes";
+    private string _nuevoNombreRutina = "Rutina Personalizada";
+    private DateTime _fechaVencimiento = DateTime.Today.AddDays(30);
+    private List<Ejercicio> _ejerciciosBorrador = new();
+
+    private string _ejNombre = string.Empty;
+    private int _ejSeries = 4;
+    private int _ejReps = 10;
+    private double _ejPeso = 25;
+    private int _ejDescanso = 60;
+
+    protected override void OnInitialized()
+    {
+        if (Sesion.MiembroActivo != null)
+        {
+            _nuevoObjetivo = Sesion.MiembroActivo.ObjetivoFitness;
+        }
+    }
+
+    private void GenerarVariantePorObjetivo()
+    {
+        if (Sesion.MiembroActivo == null) return;
+        var sugerida = RutinaController.ConstruirVariantePorObjetivo(Sesion.MiembroActivo, _nuevoObjetivo, _nuevoDia);
+        _nuevoNombreRutina = sugerida.Nombre;
+        _ejerciciosBorrador = sugerida.Ejercicios;
+        _exito = true;
+        _mensaje = $"Variante generada para objetivo '{_nuevoObjetivo}'. Puedes ajustar cargas, series o repeticiones antes de guardar.";
+    }
+
+    private void AgregarEjercicioManual()
+    {
+        if (string.IsNullOrWhiteSpace(_ejNombre)) return;
+        _ejerciciosBorrador.Add(new Ejercicio
+        {
+            Nombre = _ejNombre.Trim(),
+            Series = _ejSeries,
+            Repeticiones = _ejReps,
+            PesoKg = _ejPeso,
+            DescansoSeg = _ejDescanso,
+            CaloriasEstimadas = _ejSeries * 15
+        });
+        _ejNombre = string.Empty;
+    }
+
+    private void GuardarNuevaRutina()
+    {
+        if (Sesion.MiembroActivo == null) return;
+        var rutina = new Rutina
+        {
+            Id = $"RUT-{Guid.NewGuid().ToString()[..6].ToUpper(CultureInfo.InvariantCulture)}",
+            Nombre = _nuevoNombreRutina.Trim(),
+            DiaSemana = _nuevoDia,
+            Objetivo = _nuevoObjetivo,
+            FechaVencimiento = _fechaVencimiento.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            Ejercicios = _ejerciciosBorrador
+        };
+
+        (_exito, _mensaje) = RutinaCtrl.AgregarOActualizarRutina(Sesion.MiembroActivo, rutina);
+        if (_exito)
+        {
+            _ejerciciosBorrador = new List<Ejercicio>();
+            Sesion.RefrescarDatos();
+        }
+    }
+
+    private void EliminarRutina(string rutinaId)
+    {
+        if (Sesion.MiembroActivo == null) return;
+        _exito = RutinaCtrl.EliminarRutina(Sesion.MiembroActivo, rutinaId);
+        _mensaje = _exito ? "Rutina eliminada." : "No se encontro la rutina.";
+        _rutinaSeleccionada = null;
+        Sesion.RefrescarDatos();
+    }
+}

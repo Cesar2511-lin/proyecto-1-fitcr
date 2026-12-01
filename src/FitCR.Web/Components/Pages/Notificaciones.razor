@@ -1,0 +1,98 @@
+@page "/notificaciones"
+@inject SesionFitService Sesion
+@inject UsuarioController UsuarioCtrl
+
+@if (!Sesion.EstaAutenticado)
+{
+    <div class="alert alert-error">Inicie sesion para consultar sus notificaciones.</div>
+}
+else
+{
+    Persona? propietario = (Sesion.EsEntrenador && _verMisAlertasEntrenador) || Sesion.MiembroActivo == null
+        ? Sesion.UsuarioAutenticado
+        : Sesion.MiembroActivo;
+
+    var lista = propietario switch
+    {
+        UsuarioBasico ub => ub.Notificaciones,
+        Entrenador ent => ent.Notificaciones,
+        _ => new List<Notificacion>()
+    };
+
+    <div class="card">
+        <div class="actions-row" style="justify-content: space-between;">
+            <div>
+                <h2 style="margin-bottom:4px;">Timeline de Notificaciones</h2>
+                <span class="muted">Mostrando avisos de: <strong>@(propietario?.NombreCompleto ?? "Sin seleccion")</strong></span>
+            </div>
+            <div class="actions-row">
+                @if (Sesion.EsEntrenador && Sesion.MiembroActivo != null)
+                {
+                    <button class="btn btn-secondary btn-sm" @onclick="() => _verMisAlertasEntrenador = !_verMisAlertasEntrenador">
+                        @(_verMisAlertasEntrenador ? "Ver Notificaciones del Miembro" : "Ver Mis Alertas de Entrenador")
+                    </button>
+                }
+                <button class="btn btn-danger btn-sm" @onclick="() => EliminarLeidas(propietario)">Eliminar Todas las Leidas</button>
+            </div>
+        </div>
+        @if (!string.IsNullOrEmpty(_mensaje))
+        {
+            <div class="alert alert-info mt-2">@_mensaje</div>
+        }
+    </div>
+
+    @if (lista.Count == 0)
+    {
+        <div class="card"><p class="muted">No hay notificaciones registradas actualmente.</p></div>
+    }
+    else
+    {
+        foreach (var n in lista)
+        {
+            <div class="card" style="border-left: 5px solid @(n.Leida ? "#94a3b8" : "#2563eb");">
+                <div class="actions-row" style="justify-content: space-between;">
+                    <div>
+                        <span class="badge @(n.Leida ? "badge-blue" : "badge-amber")">@(n.Leida ? "Leida" : "Nueva")</span>
+                        <strong class="ml-2">@n.Titulo</strong>
+                        <span class="muted ml-2">@n.Fecha</span>
+                    </div>
+                    <div class="actions-row">
+                        @if (!n.Leida)
+                        {
+                            <button class="btn btn-primary btn-sm" @onclick="() => MarcarLeida(propietario, n.Id)">Marcar Leida</button>
+                        }
+                        <button class="btn btn-danger btn-sm" @onclick="() => EliminarUna(propietario, n.Id)">Eliminar</button>
+                    </div>
+                </div>
+                <p style="margin:8px 0 0 0;">@n.Mensaje</p>
+            </div>
+        }
+    }
+}
+
+@code {
+    private bool _verMisAlertasEntrenador;
+    private string _mensaje = string.Empty;
+
+    private void MarcarLeida(Persona? propietario, string notifId)
+    {
+        if (propietario == null) return;
+        (_, _mensaje) = UsuarioCtrl.MarcarNotificacionLeida(propietario, notifId);
+        Sesion.RefrescarDatos();
+    }
+
+    private void EliminarUna(Persona? propietario, string notifId)
+    {
+        if (propietario == null) return;
+        (_, _mensaje) = UsuarioCtrl.EliminarNotificacion(propietario, notifId);
+        Sesion.RefrescarDatos();
+    }
+
+    private void EliminarLeidas(Persona? propietario)
+    {
+        if (propietario == null) return;
+        var cant = UsuarioCtrl.EliminarNotificacionesLeidas(propietario);
+        _mensaje = cant > 0 ? $"Se eliminaron {cant} notificaciones leidas." : "No habia notificaciones leidas para eliminar.";
+        Sesion.RefrescarDatos();
+    }
+}

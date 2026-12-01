@@ -1,0 +1,186 @@
+@page "/pagos"
+@inject SesionFitService Sesion
+@inject PagoController PagoCtrl
+@inject UsuarioController UsuarioCtrl
+@inject IJSRuntime JS
+
+@if (!Sesion.EstaAutenticado)
+{
+    <div class="alert alert-error">Inicie sesion para acceder a los pagos y facturas.</div>
+}
+else
+{
+    var usuarios = UsuarioCtrl.ListarUsuarios();
+    var listaPagos = Sesion.EsAdministrador
+        ? PagoCtrl.ListarPagos()
+        : PagoCtrl.ListarPagos(Sesion.MiembroActivo?.Id ?? Sesion.UsuarioAutenticado?.Id);
+
+    if (!string.IsNullOrWhiteSpace(_filtroEstado) && _filtroEstado != "Todos")
+    {
+        listaPagos = listaPagos.Where(p => string.Equals(p.Estado, _filtroEstado, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    <div class="card no-print">
+        <div class="actions-row" style="justify-content: space-between;">
+            <div>
+                <h2 style="margin-bottom:4px;">@(Sesion.EsAdministrador ? "Control de Pagos, Mensualidades y Facturacion" : "Mis Pagos y Facturas")</h2>
+                <span class="muted">Notificacion automatica con al menos 5 dias de anticipacion y emision de factura.</span>
+            </div>
+            <div class="actions-row">
+                <select @bind="_filtroEstado" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px;">
+                    <option value="Todos">Todos los estados</option>
+                    <option value="Pendiente">Pendiente</option>
+                    <option value="Vencido">Vencido</option>
+                    <option value="Pagado">Pagado</option>
+                </select>
+                @if (Sesion.EsAdministrador)
+                {
+                    <button class="btn btn-warning btn-sm" @onclick="EjecutarAlertas5Dias">Enviar Notificaciones (&lt;= 5 dias)</button>
+                }
+            </div>
+        </div>
+        @if (!string.IsNullOrEmpty(_mensaje))
+        {
+            <div class="alert @(_exito ? "alert-success" : "alert-error") mt-2">@_mensaje</div>
+        }
+    </div>
+
+    @if (_facturaActiva != null)
+    {
+        <div class="card invoice-box">
+            <div class="actions-row" style="justify-content: space-between;">
+                <h2>FACTURA FIT.CR</h2>
+                <strong>@_facturaActiva.NumeroFactura</strong>
+            </div>
+            <p><strong>Fecha Emision:</strong> @_facturaActiva.FechaEmision</p>
+            <p><strong>Cliente:</strong> @_facturaActiva.NombreCliente | <strong>Cedula:</strong> @_facturaActiva.CedulaCliente</p>
+            <hr />
+            <p><strong>Concepto:</strong> @_facturaActiva.Concepto</p>
+            <p><strong>Subtotal:</strong> @_facturaActiva.Subtotal.ToString("N2") CRC</p>
+            <p><strong>IVA (13%):</strong> @_facturaActiva.ImpuestoIva.ToString("N2") CRC</p>
+            <h3>Total Pagado: @_facturaActiva.Total.ToString("N2") CRC</h3>
+            <div class="actions-row no-print mt-2">
+                <button class="btn btn-primary btn-sm" @onclick="ImprimirFactura">Imprimir / Guardar PDF</button>
+                <button class="btn btn-secondary btn-sm" @onclick="() => _facturaActiva = null">Cerrar Factura</button>
+            </div>
+        </div>
+    }
+
+    <div class="grid-2 no-print">
+        <div class="card">
+            <h3>Mensualidades (@listaPagos.Count)</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Miembro</th><th>Periodo</th><th>Monto</th><th>Vencimiento</th><th>Estado</th><th>Accion</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in listaPagos)
+                        {
+                            var nom = usuarios.Find(u => u.Id == p.UsuarioId)?.NombreCompleto ?? p.UsuarioId;
+                            <tr>
+                                <td>@nom</td>
+                                <td>@p.PeriodoMes</td>
+                                <td>@p.Monto.ToString("N0") CRC</td>
+                                <td>@p.FechaVencimiento (@p.DiasParaVencimiento d)</td>
+                                <td>
+                                    <span class="badge @(p.Estado == "Pagado" ? "badge-green" : (p.Estado == "Vencido" ? "badge-red" : "badge-amber"))">
+                                        @p.Estado
+                                    </span>
+                                </td>
+                                <td class="actions-row">
+                                    @if (p.Estado != "Pagado" && Sesion.EsAdministrador)
+                                    {
+                                        <button class="btn btn-success btn-sm" @onclick="() => CobrarYFacturar(p.Id)">Cobrar y Facturar</button>
+                                    }
+                                    else if (p.FacturaId != null)
+                                    {
+                                        <button class="btn btn-primary btn-sm" @onclick="() => VerFactura(p.FacturaId)">Ver Factura</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        @if (Sesion.EsAdministrador)
+        {
+            <div class="card">
+                <h3>Generar Nuevo Cobro de Mensualidad</h3>
+                <div class="form-field">
+                    <label>Miembro</label>
+                    <select @bind="_usuarioCobroId">
+                        @foreach (var u in usuarios)
+                        {
+                            <option value="@u.Id">@u.NombreCompleto (@u.Cedula)</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-field"><label>Periodo (YYYY-MM)</label><input @bind="_periodoCobro" /></div>
+                <div class="form-field"><label>Monto (CRC)</label><input type="number" step="500" @bind="_montoCobro" /></div>
+                <div class="form-field"><label>Fecha de Vencimiento</label><input type="date" @bind="_vencimientoCobro" /></div>
+                <div class="form-field">
+                    <label>Metodo de Pago al Cobrar</label>
+                    <select @bind="_metodoPago">
+                        <option>Sinpe Movil</option>
+                        <option>Tarjeta</option>
+                        <option>Efectivo</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary mt-2" @onclick="CrearCobro">Registrar Mensualidad Pendiente</button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private string _filtroEstado = "Todos";
+    private string _mensaje = string.Empty;
+    private bool _exito;
+    private Factura? _facturaActiva;
+
+    private string _usuarioCobroId = string.Empty;
+    private string _periodoCobro = DateTime.Today.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+    private decimal _montoCobro = 28000m;
+    private DateTime _vencimientoCobro = DateTime.Today.AddDays(5);
+    private string _metodoPago = "Sinpe Movil";
+
+    protected override void OnInitialized()
+    {
+        var primero = UsuarioCtrl.ListarUsuarios().FirstOrDefault();
+        if (primero != null)
+        {
+            _usuarioCobroId = primero.Id;
+        }
+    }
+
+    private void EjecutarAlertas5Dias()
+    {
+        var cantidad = PagoCtrl.GenerarAlertasCobroAnticipado(5);
+        _exito = true;
+        _mensaje = $"Proceso ejecutado: se generaron {cantidad} notificaciones nuevas de cobro proximo (<= 5 dias).";
+        Sesion.RefrescarDatos();
+    }
+
+    private void CrearCobro()
+    {
+        (_exito, _mensaje, _) = PagoCtrl.CrearCobroMensualidad(_usuarioCobroId, _periodoCobro, _montoCobro, _vencimientoCobro);
+        Sesion.RefrescarDatos();
+    }
+
+    private void CobrarYFacturar(string pagoId)
+    {
+        (_exito, _mensaje, _facturaActiva) = PagoCtrl.RegistrarPagoYGenerarFactura(pagoId, _metodoPago);
+        Sesion.RefrescarDatos();
+    }
+
+    private void VerFactura(string facturaId)
+    {
+        _facturaActiva = PagoCtrl.ObtenerFacturaPorId(facturaId);
+    }
+
+    private async Task ImprimirFactura()
+    {
+        await JS.InvokeVoidAsync("print");
+    }
+}

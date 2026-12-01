@@ -1,0 +1,395 @@
+@page "/miembros"
+@inject SesionFitService Sesion
+@inject UsuarioController UsuarioCtrl
+
+@if (!Sesion.EstaAutenticado)
+{
+    <div class="alert alert-error">Inicie sesion en el Panel Principal para acceder a este modulo.</div>
+}
+else if (Sesion.UsuarioAutenticado is UsuarioBasico miembro)
+{
+    <div class="grid-2">
+        <div class="card">
+            <h2>Mi Perfil y Biometria</h2>
+            @if (!string.IsNullOrEmpty(_mensaje))
+            {
+                <div class="alert @(_exito ? "alert-success" : "alert-error")">@_mensaje</div>
+            }
+            <div class="form-grid">
+                <div class="form-field"><label>Nombre</label><input value="@miembro.NombreCompleto" disabled /></div>
+                <div class="form-field"><label>Cedula</label><input value="@miembro.Cedula" disabled /></div>
+                <div class="form-field"><label>Correo</label><input @bind="_correo" /></div>
+                <div class="form-field"><label>Edad</label><input type="number" @bind="_edad" /></div>
+                <div class="form-field"><label>Peso Actual (kg)</label><input type="number" step="0.1" @bind="_peso" /></div>
+                <div class="form-field"><label>Altura (m)</label><input type="number" step="0.01" @bind="_altura" /></div>
+            </div>
+            <p class="muted">Objetivo actual: <strong>@miembro.ObjetivoFitness</strong> | Peso Meta: <strong>@miembro.PesoObjetivoKg.ToString("F1") kg</strong> | IMC: <strong>@miembro.IMC.ToString("F1")</strong></p>
+            <button class="btn btn-primary" @onclick="GuardarPerfilPropio">Guardar Mis Datos</button>
+        </div>
+
+        <div class="card">
+            <h3>Cambiar Mi Contraseña</h3>
+            <div class="form-field"><label>Nueva Contraseña</label><input type="password" @bind="_nuevaClave" /></div>
+            <div class="form-field"><label>Confirmar Contraseña</label><input type="password" @bind="_confClave" /></div>
+            <button class="btn btn-warning mt-2" @onclick="CambiarClavePropia">Actualizar Contraseña</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Historial de Mediciones Fisicas</h3>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Fecha</th><th>Peso (kg)</th><th>IMC</th><th>% Grasa</th><th>% Musculo</th><th>Observaciones</th></tr></thead>
+                <tbody>
+                    @foreach (var med in miembro.HistorialMediciones)
+                    {
+                        <tr>
+                            <td>@med.Fecha</td>
+                            <td>@med.PesoKg.ToString("F1")</td>
+                            <td>@med.IMC.ToString("F1")</td>
+                            <td>@med.PorcentajeGrasa.ToString("F1")%</td>
+                            <td>@med.PorcentajeMusculo.ToString("F1")%</td>
+                            <td>@med.Observaciones</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card">
+        <div class="actions-row" style="justify-content: space-between;">
+            <h2>@(Sesion.EsAdministrador ? "Mantenimiento Completo de Usuarios" : "Monitoreo, Adaptacion de Metricas y Mediciones")</h2>
+            <div class="actions-row">
+                <input placeholder="Buscar por nombre, cedula o correo..." @bind="_filtro" @bind:event="oninput" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; width:260px;" />
+                @if (Sesion.EsEntrenador)
+                {
+                    <label><input type="checkbox" @bind="_soloAsignados" /> Solo mi ambito</label>
+                }
+            </div>
+        </div>
+        @if (!string.IsNullOrEmpty(_mensaje))
+        {
+            <div class="alert @(_exito ? "alert-success" : "alert-error") mt-2">@_mensaje</div>
+        }
+    </div>
+
+    <div class="grid-2">
+        <div class="card">
+            <h3>Listado de Miembros</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>Nombre</th><th>Identificacion</th><th>Objetivo</th><th>IMC</th><th>Estado</th><th>Accion</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var u in ObtenerListado())
+                        {
+                            <tr>
+                                <td>@u.NombreCompleto</td>
+                                <td>@(Sesion.EsAdministrador ? u.Cedula : "Dato Protegido")</td>
+                                <td><span class="badge badge-blue">@u.ObjetivoFitness</span></td>
+                                <td>@u.IMC.ToString("F1")</td>
+                                <td><span class="badge @(u.Estado == "Activo" ? "badge-green" : "badge-red")">@u.Estado</span></td>
+                                <td><button class="btn btn-primary btn-sm" @onclick="() => CargarParaEdicion(u)">Seleccionar</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            @if (Sesion.EsAdministrador)
+            {
+                <h3>@(_idEdicion == null ? "Crear Nuevo Usuario" : $"Editar Usuario: {_nombre} {_apellidos}")</h3>
+                <div class="form-grid">
+                    <div class="form-field"><label>Nombre</label><input @bind="_nombre" /></div>
+                    <div class="form-field"><label>Apellidos</label><input @bind="_apellidos" /></div>
+                    <div class="form-field"><label>Cedula</label><input @bind="_cedula" /></div>
+                    <div class="form-field"><label>Correo</label><input @bind="_correo" /></div>
+                    <div class="form-field"><label>Edad</label><input type="number" @bind="_edad" /></div>
+                    <div class="form-field"><label>Peso (kg)</label><input type="number" step="0.1" @bind="_peso" /></div>
+                    <div class="form-field"><label>Altura (m)</label><input type="number" step="0.01" @bind="_altura" /></div>
+                    <div class="form-field">
+                        <label>Entrenador Personal Asignado</label>
+                        <select @bind="_entrenadorAsignadoId">
+                            <option value="">-- Sin asignar (Sala) --</option>
+                            @foreach (var ent in UsuarioCtrl.ListarEntrenadores().Where(e => e is EntrenadorPersonal))
+                            {
+                                <option value="@ent.Id">@ent.NombreCompleto (@ent.Especialidad)</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="actions-row mt-2">
+                    <button class="btn btn-primary" @onclick="GuardarDesdeAdmin">Guardar Usuario</button>
+                    <button class="btn btn-secondary" @onclick="LimpiarEdicionAdmin">Limpiar / Nuevo</button>
+                </div>
+
+                @if (_idEdicion != null)
+                {
+                    <hr style="margin:16px 0; border:none; border-top:1px solid #e2e8f0;" />
+                    <h4>Mantenimiento de Seguridad y Estado</h4>
+                    <div class="form-field">
+                        <label>Clave temporal para reseteo (exige confirmacion al primer inicio)</label>
+                        <input @bind="_claveTemporalReset" />
+                    </div>
+                    <div class="actions-row">
+                        <button class="btn btn-warning btn-sm" @onclick="ResetearClaveUsuario">Resetear Contraseña</button>
+                        @if (_estado == "Activo")
+                        {
+                            <button class="btn btn-danger btn-sm" @onclick="() => CambiarEstadoAdmin(false)">Desactivar Usuario</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-success btn-sm" @onclick="() => CambiarEstadoAdmin(true)">Activar Usuario</button>
+                        }
+                        <button class="btn btn-danger btn-sm" @onclick="EliminarUsuarioAdmin">Eliminar</button>
+                    </div>
+                }
+            }
+            else if (Sesion.UsuarioAutenticado is Entrenador ent)
+            {
+                <h3>@(ent.PuedePersonalizarMetasCliente() ? "Adaptar Metricas y Registrar Medicion" : "Evaluacion Fisica en Sala")</h3>
+                @if (Sesion.MiembroActivo == null)
+                {
+                    <p class="muted">Seleccione un miembro de la lista izquierda para adaptar sus valores y registrar su medicion.</p>
+                }
+                else
+                {
+                    <p>Atleta: <strong>@Sesion.MiembroActivo.NombreCompleto</strong></p>
+                    <div class="form-grid">
+                        <div class="form-field"><label>Peso Actual (kg)</label><input type="number" step="0.1" @bind="_peso" /></div>
+                        <div class="form-field"><label>Altura (m)</label><input type="number" step="0.01" @bind="_altura" /></div>
+                        <div class="form-field"><label>% Grasa Actual</label><input type="number" step="0.1" @bind="_grasaActual" /></div>
+                        <div class="form-field"><label>% Musculo Actual</label><input type="number" step="0.1" @bind="_musculoActual" /></div>
+                        <div class="form-field">
+                            <label>Objetivo Fitness</label>
+                            <select @bind="_objetivo" disabled="@(!ent.PuedePersonalizarMetasCliente() && !string.IsNullOrWhiteSpace(Sesion.MiembroActivo.EntrenadorAsignadoId))">
+                                @foreach (var obj in FabricaEstrategiasRutina.ObtenerObjetivosDisponibles())
+                                {
+                                    <option value="@obj">@obj</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field"><label>Peso Meta (kg)</label><input type="number" step="0.1" @bind="_pesoMeta" /></div>
+                        <div class="form-field"><label>% Grasa Meta</label><input type="number" step="0.1" @bind="_grasaMeta" /></div>
+                        <div class="form-field"><label>% Musculo Meta</label><input type="number" step="0.1" @bind="_musculoMeta" /></div>
+                        <div class="form-field"><label>Dias/Semana Meta</label><input type="number" min="1" max="7" @bind="_frecuenciaMeta" /></div>
+                    </div>
+                    <div class="form-field"><label>Observaciones</label><input @bind="_observaciones" /></div>
+                    <button class="btn btn-primary" @onclick="GuardarEvaluacionEntrenador">Guardar Metricas y Medicion</button>
+
+                    <h4 class="mt-3">Historial de Mediciones (@Sesion.MiembroActivo.HistorialMediciones.Count)</h4>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Fecha</th><th>Peso</th><th>IMC</th><th>% Grasa</th><th>% Musculo</th></tr></thead>
+                            <tbody>
+                                @foreach (var med in Sesion.MiembroActivo.HistorialMediciones.Take(6))
+                                {
+                                    <tr><td>@med.Fecha</td><td>@med.PesoKg</td><td>@med.IMC</td><td>@med.PorcentajeGrasa%</td><td>@med.PorcentajeMusculo%</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private string _filtro = string.Empty;
+    private bool _soloAsignados = true;
+    private string _mensaje = string.Empty;
+    private bool _exito;
+
+    private string? _idEdicion;
+    private string _nombre = string.Empty;
+    private string _apellidos = string.Empty;
+    private string _cedula = string.Empty;
+    private string _correo = string.Empty;
+    private int _edad = 25;
+    private double _peso = 70;
+    private double _altura = 1.70;
+    private string _estado = "Activo";
+    private string _entrenadorAsignadoId = string.Empty;
+    private string _claveTemporalReset = "Temporal2026!";
+
+    private string _nuevaClave = string.Empty;
+    private string _confClave = string.Empty;
+
+    private double _grasaActual = 20;
+    private double _musculoActual = 35;
+    private string _objetivo = "Adaptacion";
+    private double _pesoMeta = 70;
+    private double _grasaMeta = 17;
+    private double _musculoMeta = 38;
+    private int _frecuenciaMeta = 4;
+    private string _observaciones = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        if (Sesion.UsuarioAutenticado is UsuarioBasico m)
+        {
+            CargarCampos(m);
+        }
+        else if (Sesion.MiembroActivo != null)
+        {
+            CargarCampos(Sesion.MiembroActivo);
+        }
+    }
+
+    private List<UsuarioBasico> ObtenerListado()
+    {
+        if (Sesion.UsuarioAutenticado is Entrenador ent)
+        {
+            return UsuarioCtrl.ListarMiembrosParaEntrenador(ent, _soloAsignados, _filtro);
+        }
+        return UsuarioCtrl.ListarUsuarios(_filtro);
+    }
+
+    private void CargarParaEdicion(UsuarioBasico u)
+    {
+        Sesion.SeleccionarMiembro(u.Id);
+        CargarCampos(u);
+    }
+
+    private void CargarCampos(UsuarioBasico u)
+    {
+        _idEdicion = u.Id;
+        _nombre = u.Nombre;
+        _apellidos = u.Apellidos;
+        _cedula = u.Cedula;
+        _correo = u.Correo;
+        _edad = u.Edad;
+        _peso = u.PesoKg;
+        _altura = u.AlturaM;
+        _estado = u.Estado;
+        _entrenadorAsignadoId = u.EntrenadorAsignadoId ?? string.Empty;
+        _grasaActual = u.PorcentajeGrasaActual;
+        _musculoActual = u.PorcentajeMusculoActual;
+        _objetivo = u.ObjetivoFitness;
+        _pesoMeta = u.PesoObjetivoKg;
+        _grasaMeta = u.GrasaObjetivoPct;
+        _musculoMeta = u.MusculoObjetivoPct;
+        _frecuenciaMeta = u.FrecuenciaSemanalObjetivo;
+    }
+
+    private void LimpiarEdicionAdmin()
+    {
+        _idEdicion = null;
+        _nombre = string.Empty;
+        _apellidos = string.Empty;
+        _cedula = string.Empty;
+        _correo = string.Empty;
+        _edad = 25;
+        _peso = 70;
+        _altura = 1.70;
+        _estado = "Activo";
+        _entrenadorAsignadoId = string.Empty;
+    }
+
+    private void GuardarPerfilPropio()
+    {
+        if (Sesion.UsuarioAutenticado is not UsuarioBasico miembro) return;
+        miembro.Correo = _correo.Trim();
+        miembro.Edad = _edad;
+        miembro.PesoKg = _peso;
+        miembro.AlturaM = _altura;
+        miembro.ActualizarIMC();
+
+        (_exito, _mensaje) = UsuarioCtrl.ValidarYGuardarUsuario(miembro);
+        Sesion.RefrescarDatos();
+    }
+
+    private void CambiarClavePropia()
+    {
+        if (Sesion.UsuarioAutenticado == null) return;
+        (_exito, _mensaje) = UsuarioCtrl.CambiarContrasenaConConfirmacion(Sesion.UsuarioAutenticado, _nuevaClave, _confClave);
+        if (_exito)
+        {
+            _nuevaClave = string.Empty;
+            _confClave = string.Empty;
+        }
+    }
+
+    private void GuardarDesdeAdmin()
+    {
+        var esNuevo = string.IsNullOrWhiteSpace(_idEdicion);
+        var usuario = esNuevo
+            ? new UsuarioBasico
+            {
+                Id = $"USR-{DateTime.Now.Ticks % 100000}",
+                Contrasena = _claveTemporalReset,
+                RequiereCambioContrasena = true,
+                FechaRegistro = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            }
+            : (UsuarioCtrl.ListarUsuarios().Find(u => u.Id == _idEdicion) ?? new UsuarioBasico());
+
+        usuario.Nombre = _nombre.Trim();
+        usuario.Apellidos = _apellidos.Trim();
+        usuario.Cedula = _cedula.Trim();
+        usuario.Correo = _correo.Trim();
+        usuario.Edad = _edad;
+        usuario.PesoKg = _peso;
+        usuario.AlturaM = _altura;
+        usuario.EntrenadorAsignadoId = string.IsNullOrWhiteSpace(_entrenadorAsignadoId) ? null : _entrenadorAsignadoId;
+
+        (_exito, _mensaje) = UsuarioCtrl.ValidarYGuardarUsuario(usuario);
+        if (_exito && esNuevo)
+        {
+            _mensaje += $" Clave temporal asignada: '{_claveTemporalReset}' (debera cambiarla en su primer inicio).";
+            LimpiarEdicionAdmin();
+        }
+        Sesion.RefrescarDatos();
+    }
+
+    private void ResetearClaveUsuario()
+    {
+        if (_idEdicion == null) return;
+        (_exito, _mensaje) = UsuarioCtrl.ResetearContrasenaPorAdmin(_idEdicion, _claveTemporalReset);
+        Sesion.RefrescarDatos();
+    }
+
+    private void CambiarEstadoAdmin(bool activar)
+    {
+        if (_idEdicion == null) return;
+        (_exito, _mensaje) = activar
+            ? UsuarioCtrl.ActivarUsuario(_idEdicion)
+            : UsuarioCtrl.DesactivarUsuario(_idEdicion);
+        _estado = activar ? "Activo" : "Inactivo";
+        Sesion.RefrescarDatos();
+    }
+
+    private void EliminarUsuarioAdmin()
+    {
+        if (_idEdicion == null) return;
+        _exito = UsuarioCtrl.EliminarUsuario(_idEdicion);
+        _mensaje = _exito ? "Usuario eliminado de la base de datos." : "No se pudo eliminar el usuario.";
+        LimpiarEdicionAdmin();
+        Sesion.SeleccionarMiembro(null);
+    }
+
+    private void GuardarEvaluacionEntrenador()
+    {
+        if (Sesion.UsuarioAutenticado is not Entrenador ent || Sesion.MiembroActivo == null) return;
+        (_exito, _mensaje) = UsuarioCtrl.ActualizarMetasYMedicion(
+            Sesion.MiembroActivo,
+            ent,
+            _peso,
+            _altura,
+            _grasaActual,
+            _musculoActual,
+            _objetivo,
+            _pesoMeta,
+            _grasaMeta,
+            _musculoMeta,
+            _frecuenciaMeta,
+            _observaciones);
+        Sesion.RefrescarDatos();
+    }
+}
