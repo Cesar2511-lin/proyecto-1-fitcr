@@ -1,10 +1,11 @@
 namespace FitCR.Models;
 
 /// <summary>
-/// Representa un ejercicio individual dentro de una rutina con sus parámetros de carga y esfuerzo.
+/// Representa un ejercicio individual dentro de una rutina con sus parametros de carga y esfuerzo.
 /// </summary>
 public class Ejercicio
 {
+    public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Nombre { get; set; } = string.Empty;
     public int Series { get; set; } = 3;
     public int Repeticiones { get; set; } = 10;

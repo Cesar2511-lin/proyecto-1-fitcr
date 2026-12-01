@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace FitCR.Models;
 
 /// <summary>
@@ -5,11 +7,12 @@ namespace FitCR.Models;
 /// </summary>
 public class Insignia
 {
+    public string RegistroId { get; set; } = Guid.NewGuid().ToString();
     public string Id { get; set; } = string.Empty;
     public string Nombre { get; set; } = string.Empty;
     public string Descripcion { get; set; } = string.Empty;
-    public string Tipo { get; set; } = "Logro"; // "Logro" o "Verguenza"
-    public string FechaObtencion { get; set; } = DateTime.Now.ToString("yyyy-MM-dd");
+    public string Tipo { get; set; } = "Logro";
+    public string FechaObtencion { get; set; } = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     public bool EsVerguenza => string.Equals(Tipo, "Verguenza", StringComparison.OrdinalIgnoreCase);
 

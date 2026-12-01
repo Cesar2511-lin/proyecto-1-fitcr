@@ -1,0 +1,189 @@
+using System.Globalization;
+using FitCR.Data;
+using FitCR.Models;
+
+namespace FitCR.Controllers;
+
+/// <summary>
+/// Controlador administrativo para cobro de mensualidades, alertas de vencimiento (5 dias antes) y facturacion.
+/// </summary>
+public class PagoController
+{
+    private const decimal TarifaBasePorDefecto = 28000m;
+    private const decimal TarifaEntrenadorPersonal = 38000m;
+    private const decimal TasaIva = 0.13m;
+
+    private readonly IFitRepository _repositorio;
+
+    public PagoController(IFitRepository? repositorio = null)
+    {
+        _repositorio = repositorio ?? FitDataService.Instancia;
+    }
+
+    public List<PagoMensualidad> ListarPagos(string? usuarioId = null)
+    {
+        var pagos = _repositorio.ObtenerPagos();
+        return string.IsNullOrWhiteSpace(usuarioId)
+            ? pagos
+            : pagos.Where(p => p.UsuarioId == usuarioId).ToList();
+    }
+
+    public List<Factura> ListarFacturas(string? usuarioId = null)
+    {
+        var facturas = _repositorio.ObtenerFacturas();
+        return string.IsNullOrWhiteSpace(usuarioId)
+            ? facturas
+            : facturas.Where(f => f.UsuarioId == usuarioId).ToList();
+    }
+
+    public Factura? ObtenerFacturaPorId(string facturaId)
+    {
+        return _repositorio.ObtenerFacturas().Find(f => f.Id == facturaId);
+    }
+
+    /// <summary>
+    /// Crea un registro de mensualidad pendiente para un usuario y verifica si requiere alerta temprana.
+    /// </summary>
+    public (bool Exito, string Mensaje, PagoMensualidad? Pago) CrearCobroMensualidad(
+        string usuarioId,
+        string periodoMes,
+        decimal? montoPersonalizado = null,
+        DateTime? fechaVencimiento = null)
+    {
+        var usuario = _repositorio.ObtenerUsuarios().Find(u => u.Id == usuarioId);
+        if (usuario == null)
+        {
+            return (false, "El miembro especificado no existe.", null);
+        }
+
+        var monto = montoPersonalizado ?? (string.IsNullOrWhiteSpace(usuario.EntrenadorAsignadoId)
+            ? TarifaBasePorDefecto
+            : TarifaEntrenadorPersonal);
+
+        if (monto <= 0)
+        {
+            return (false, "El monto de la mensualidad debe ser mayor a cero.", null);
+        }
+
+        var vencimiento = fechaVencimiento ?? DateTime.Today.AddDays(5);
+        var pago = new PagoMensualidad
+        {
+            Id = $"PAG-{Guid.NewGuid().ToString()[..6].ToUpper(CultureInfo.InvariantCulture)}",
+            UsuarioId = usuarioId,
+            PeriodoMes = string.IsNullOrWhiteSpace(periodoMes)
+                ? DateTime.Today.ToString("yyyy-MM", CultureInfo.InvariantCulture)
+                : periodoMes,
+            Monto = monto,
+            FechaVencimiento = vencimiento.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            Estado = "Pendiente",
+            MetodoPago = "Pendiente"
+        };
+
+        _repositorio.GuardarPago(pago);
+        GenerarAlertasCobroAnticipado(5);
+
+        return (true, $"Mensualidad registrada para {usuario.NombreCompleto} con vencimiento {pago.FechaVencimiento}.", pago);
+    }
+
+    /// <summary>
+    /// Envia una notificacion a los usuarios cuya mensualidad vence en 5 dias o menos.
+    /// </summary>
+    public int GenerarAlertasCobroAnticipado(int diasAnticipacion = 5)
+    {
+        var pagos = _repositorio.ObtenerPagos();
+        var usuarios = _repositorio.ObtenerUsuarios();
+        var avisosGenerados = 0;
+
+        foreach (var pago in pagos.Where(p => p.RequiereAvisoCobro(diasAnticipacion)))
+        {
+            if (pago.DiasParaVencimiento < 0 && !string.Equals(pago.Estado, "Vencido", StringComparison.OrdinalIgnoreCase))
+            {
+                pago.Estado = "Vencido";
+                _repositorio.GuardarPago(pago);
+            }
+
+            var usuario = usuarios.Find(u => u.Id == pago.UsuarioId);
+            if (usuario == null) continue;
+
+            var titulo = $"Aviso de cobro de mensualidad ({pago.PeriodoMes})";
+            if (!usuario.Notificaciones.Exists(n => n.Titulo == titulo))
+            {
+                var textoDias = pago.DiasParaVencimiento <= 0
+                    ? "Tu mensualidad se encuentra vencida o vence hoy."
+                    : $"Tu mensualidad vence en {pago.DiasParaVencimiento} dia(s) (fecha limite: {pago.FechaVencimiento}).";
+
+                usuario.Notificaciones.Insert(0, new Notificacion
+                {
+                    Titulo = titulo,
+                    Mensaje = $"{textoDias} Monto: {pago.Monto:N0} CRC. Realiza tu pago en recepcion o con administracion."
+                });
+                _repositorio.GuardarUsuario(usuario);
+                avisosGenerados++;
+            }
+        }
+
+        return avisosGenerados;
+    }
+
+    /// <summary>
+    /// Registra el pago de una mensualidad y genera automaticamente su factura correspondiente.
+    /// </summary>
+    public (bool Exito, string Mensaje, Factura? Factura) RegistrarPagoYGenerarFactura(
+        string pagoId,
+        string metodoPago = "Sinpe Movil")
+    {
+        var pago = _repositorio.ObtenerPagos().Find(p => p.Id == pagoId);
+        if (pago == null)
+        {
+            return (false, "El registro de mensualidad no existe.", null);
+        }
+
+        if (string.Equals(pago.Estado, "Pagado", StringComparison.OrdinalIgnoreCase))
+        {
+            var facturaExistente = pago.FacturaId != null ? ObtenerFacturaPorId(pago.FacturaId) : null;
+            return (false, "Esta mensualidad ya fue cancelada.", facturaExistente);
+        }
+
+        var usuario = _repositorio.ObtenerUsuarios().Find(u => u.Id == pago.UsuarioId);
+        if (usuario == null)
+        {
+            return (false, "No se encontro el usuario asociado al pago.", null);
+        }
+
+        var subtotal = Math.Round(pago.Monto / (1m + TasaIva), 2);
+        var iva = pago.Monto - subtotal;
+        var consecutivo = _repositorio.ObtenerFacturas().Count + 1;
+
+        var factura = new Factura
+        {
+            Id = $"FAC-{Guid.NewGuid().ToString()[..6].ToUpper(CultureInfo.InvariantCulture)}",
+            NumeroFactura = $"FITCR-{DateTime.Today:yyyyMM}-{consecutivo:0000}",
+            PagoId = pago.Id,
+            UsuarioId = usuario.Id,
+            NombreCliente = usuario.NombreCompleto,
+            CedulaCliente = usuario.Cedula,
+            Concepto = $"Mensualidad Fit.CR - Periodo {pago.PeriodoMes}",
+            Subtotal = subtotal,
+            ImpuestoIva = iva,
+            Total = pago.Monto,
+            FechaEmision = DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+        };
+
+        pago.Estado = "Pagado";
+        pago.FechaPago = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        pago.MetodoPago = string.IsNullOrWhiteSpace(metodoPago) ? "Efectivo" : metodoPago.Trim();
+        pago.FacturaId = factura.Id;
+
+        _repositorio.GuardarFactura(factura);
+        _repositorio.GuardarPago(pago);
+
+        usuario.Notificaciones.Insert(0, new Notificacion
+        {
+            Titulo = $"Factura Generada: {factura.NumeroFactura}",
+            Mensaje = $"Pago recibido por {factura.Total:N0} CRC ({pago.MetodoPago}) correspondiente al periodo {pago.PeriodoMes}."
+        });
+        _repositorio.GuardarUsuario(usuario);
+
+        return (true, $"Pago registrado y factura {factura.NumeroFactura} generada correctamente.", factura);
+    }
+}

@@ -7,6 +7,7 @@ namespace FitCR.Models;
 /// </summary>
 public class Asistencia
 {
+    public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Fecha { get; set; } = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     public int MinutosEntrenamiento { get; set; } = 60;
     public int CaloriasQuemadas { get; set; } = 400;

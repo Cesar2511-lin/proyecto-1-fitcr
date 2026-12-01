@@ -92,13 +92,135 @@ public class UsuarioController
         {
             _repositorio.GuardarEntrenador(ent);
         }
-        else if (persona is Administrador && _repositorio is FitDataService fds)
+        else if (persona is Administrador admin)
         {
-            fds.ContrasenaAdmin = nuevaContrasena;
-            fds.GuardarCambios();
+            _repositorio.GuardarAdministrador(admin);
         }
 
         return (true, "Contraseña actualizada y confirmada exitosamente.");
+    }
+
+    /// <summary>
+    /// Autentica cualquier rol (Administrador, Entrenador o UsuarioBasico) validando estado activo.
+    /// </summary>
+    public (bool Exito, string Mensaje, Persona? Usuario) Autenticar(string credencial, string contrasena)
+    {
+        if (string.IsNullOrWhiteSpace(credencial) || string.IsNullOrWhiteSpace(contrasena))
+        {
+            return (false, "Debe ingresar identificacion/correo y contraseña.", null);
+        }
+
+        var entrada = credencial.Trim();
+        var clave = contrasena.Trim();
+
+        var admin = _repositorio.ObtenerAdministradores().Find(a =>
+            string.Equals(a.Correo, entrada, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(a.Cedula, entrada, StringComparison.OrdinalIgnoreCase) ||
+            entrada.Equals("admin", StringComparison.OrdinalIgnoreCase));
+
+        if (admin != null)
+        {
+            return clave == admin.Contrasena
+                ? (true, "Acceso concedido.", admin)
+                : (false, "Contraseña de administrador incorrecta.", null);
+        }
+
+        var entrenador = _repositorio.ObtenerEntrenadores().Find(e =>
+            string.Equals(e.Cedula, entrada, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(e.Correo, entrada, StringComparison.OrdinalIgnoreCase));
+
+        if (entrenador != null)
+        {
+            if (!string.Equals(entrenador.Estado, "Activo", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, $"La cuenta del entrenador esta '{entrenador.Estado}'.", null);
+            }
+            return clave == entrenador.Contrasena
+                ? (true, "Acceso concedido.", entrenador)
+                : (false, "Contraseña incorrecta para el entrenador.", null);
+        }
+
+        var usuario = _repositorio.ObtenerUsuarios().Find(u =>
+            string.Equals(u.Cedula, entrada, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(u.Correo, entrada, StringComparison.OrdinalIgnoreCase));
+
+        if (usuario == null)
+        {
+            return (false, "No se encontro ninguna cuenta con la credencial ingresada.", null);
+        }
+
+        if (!string.Equals(usuario.Estado, "Activo", StringComparison.OrdinalIgnoreCase))
+        {
+            return (false, $"Su cuenta se encuentra en estado '{usuario.Estado}'. Contacte al administrador.", null);
+        }
+
+        return clave == usuario.Contrasena
+            ? (true, "Acceso concedido.", usuario)
+            : (false, "Contraseña incorrecta para el miembro.", null);
+    }
+
+    /// <summary>
+    /// Permite al Administrador restablecer la contraseña a una clave temporal y exigir cambio al primer inicio.
+    /// </summary>
+    public (bool Exito, string Mensaje) ResetearContrasenaPorAdmin(string usuarioId, string claveTemporal = "Temporal123!")
+    {
+        if (string.IsNullOrWhiteSpace(claveTemporal) || claveTemporal.Length < 6)
+        {
+            return (false, "La clave temporal debe tener al menos 6 caracteres.");
+        }
+
+        var usuario = _repositorio.ObtenerUsuarios().Find(u => u.Id == usuarioId);
+        if (usuario != null)
+        {
+            usuario.Contrasena = claveTemporal;
+            usuario.RequiereCambioContrasena = true;
+            usuario.Notificaciones.Insert(0, new Notificacion
+            {
+                Titulo = "Restablecimiento de Contraseña",
+                Mensaje = "El administrador ha restablecido tu clave. Al proximo inicio deberas definir y confirmar una nueva contraseña."
+            });
+            _repositorio.GuardarUsuario(usuario);
+            return (true, $"Contraseña de '{usuario.NombreCompleto}' restablecida. Debera confirmarla en su proximo inicio.");
+        }
+
+        var entrenador = _repositorio.ObtenerEntrenadores().Find(e => e.Id == usuarioId);
+        if (entrenador != null)
+        {
+            entrenador.Contrasena = claveTemporal;
+            entrenador.RequiereCambioContrasena = true;
+            _repositorio.GuardarEntrenador(entrenador);
+            return (true, $"Contraseña de entrenador '{entrenador.NombreCompleto}' restablecida.");
+        }
+
+        return (false, "Usuario no encontrado.");
+    }
+
+    public (bool Exito, string Mensaje) DesactivarUsuario(string usuarioId) => CambiarEstadoUsuario(usuarioId, "Inactivo");
+
+    public (bool Exito, string Mensaje) ActivarUsuario(string usuarioId) => CambiarEstadoUsuario(usuarioId, "Activo");
+
+    public (bool Exito, string Mensaje) AsignarEntrenadorAUsuario(string usuarioId, string? entrenadorId)
+    {
+        var usuario = _repositorio.ObtenerUsuarios().Find(u => u.Id == usuarioId);
+        if (usuario == null)
+        {
+            return (false, "Usuario no encontrado.");
+        }
+
+        usuario.EntrenadorAsignadoId = string.IsNullOrWhiteSpace(entrenadorId) ? null : entrenadorId;
+        _repositorio.GuardarUsuario(usuario);
+
+        if (!string.IsNullOrWhiteSpace(entrenadorId))
+        {
+            var ent = _repositorio.ObtenerEntrenadores().Find(e => e.Id == entrenadorId);
+            if (ent is EntrenadorPersonal ep && !ep.ClientesAsignadosIds.Contains(usuario.Id))
+            {
+                ep.ClientesAsignadosIds.Add(usuario.Id);
+                _repositorio.GuardarEntrenador(ep);
+            }
+        }
+
+        return (true, $"Entrenador asignado correctamente a {usuario.NombreCompleto}.");
     }
 
     public (bool EsValido, string Mensaje) ValidarYGuardarUsuario(UsuarioBasico usuario)
