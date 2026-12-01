@@ -143,43 +143,44 @@ public class FitEfRepository : IFitRepository
             if (existente == null)
             {
                 db.UsuariosBasicos.Add(usuario);
+                db.SaveChanges();
+                return;
             }
-            else
+
+            using var tx = db.Database.BeginTransaction();
+            db.Entry(existente).CurrentValues.SetValues(usuario);
+
+            db.Ejercicios.RemoveRange(existente.Rutinas.SelectMany(r => r.Ejercicios));
+            db.Rutinas.RemoveRange(existente.Rutinas);
+            db.Asistencias.RemoveRange(existente.HistorialAsistencias);
+            db.Mediciones.RemoveRange(existente.HistorialMediciones);
+            db.Insignias.RemoveRange(existente.Insignias);
+            db.Notificaciones.RemoveRange(existente.Notificaciones);
+            db.SaveChanges();
+
+            foreach (var rut in usuario.Rutinas)
             {
-                db.Entry(existente).CurrentValues.SetValues(usuario);
-
-                existente.Rutinas.Clear();
-                foreach (var rut in usuario.Rutinas)
-                {
-                    existente.Rutinas.Add(rut);
-                }
-
-                existente.HistorialAsistencias.Clear();
-                foreach (var a in usuario.HistorialAsistencias)
-                {
-                    existente.HistorialAsistencias.Add(a);
-                }
-
-                existente.HistorialMediciones.Clear();
-                foreach (var m in usuario.HistorialMediciones)
-                {
-                    existente.HistorialMediciones.Add(m);
-                }
-
-                existente.Insignias.Clear();
-                foreach (var ins in usuario.Insignias)
-                {
-                    existente.Insignias.Add(ins);
-                }
-
-                existente.Notificaciones.Clear();
-                foreach (var n in usuario.Notificaciones)
-                {
-                    existente.Notificaciones.Add(n);
-                }
+                existente.Rutinas.Add(rut);
+            }
+            foreach (var a in usuario.HistorialAsistencias)
+            {
+                existente.HistorialAsistencias.Add(a);
+            }
+            foreach (var m in usuario.HistorialMediciones)
+            {
+                existente.HistorialMediciones.Add(m);
+            }
+            foreach (var ins in usuario.Insignias)
+            {
+                existente.Insignias.Add(ins);
+            }
+            foreach (var n in usuario.Notificaciones)
+            {
+                existente.Notificaciones.Add(n);
             }
 
             db.SaveChanges();
+            tx.Commit();
         }
     }
 
@@ -211,29 +212,33 @@ public class FitEfRepository : IFitRepository
             if (existente == null)
             {
                 db.Entrenadores.Add(entrenador);
+                db.SaveChanges();
+                return;
             }
-            else
+
+            using var tx = db.Database.BeginTransaction();
+            db.Entry(existente).CurrentValues.SetValues(entrenador);
+            existente.Certificaciones = new List<string>(entrenador.Certificaciones);
+
+            if (existente is EntrenadorPersonal epDest && entrenador is EntrenadorPersonal epOrig)
             {
-                db.Entry(existente).CurrentValues.SetValues(entrenador);
-                existente.Certificaciones = new List<string>(entrenador.Certificaciones);
+                epDest.ClientesAsignadosIds = new List<string>(epOrig.ClientesAsignadosIds);
+            }
+            else if (existente is EntrenadorGimnasio egDest && entrenador is EntrenadorGimnasio egOrig)
+            {
+                egDest.ClasesImpartidasIds = new List<string>(egOrig.ClasesImpartidasIds);
+            }
 
-                if (existente is EntrenadorPersonal epDest && entrenador is EntrenadorPersonal epOrig)
-                {
-                    epDest.ClientesAsignadosIds = new List<string>(epOrig.ClientesAsignadosIds);
-                }
-                else if (existente is EntrenadorGimnasio egDest && entrenador is EntrenadorGimnasio egOrig)
-                {
-                    egDest.ClasesImpartidasIds = new List<string>(egOrig.ClasesImpartidasIds);
-                }
+            db.Notificaciones.RemoveRange(existente.Notificaciones);
+            db.SaveChanges();
 
-                existente.Notificaciones.Clear();
-                foreach (var n in entrenador.Notificaciones)
-                {
-                    existente.Notificaciones.Add(n);
-                }
+            foreach (var n in entrenador.Notificaciones)
+            {
+                existente.Notificaciones.Add(n);
             }
 
             db.SaveChanges();
+            tx.Commit();
         }
     }
 

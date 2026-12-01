@@ -1,0 +1,65 @@
+using FitCR.Controllers;
+using FitCR.Data;
+using FitCR.Models;
+using Xunit;
+
+namespace FitCR.Tests;
+
+public class ClaseControllerYDataTests
+{
+    [Fact]
+    public void ClaseController_ValidaPermisosPolimorficosCupoEInscripcion()
+    {
+        var repo = new RepositorioMemoriaFake();
+        var entGim = new EntrenadorGimnasio { Id = "EG-1", Nombre = "Andrea", Turno = "Vespertino" };
+        var entPer = new EntrenadorPersonal { Id = "EP-1", Nombre = "Marcos", TarifaHora = 18000m };
+        repo.Entrenadores.AddRange(new Entrenador[] { entGim, entPer });
+        repo.Usuarios.Add(new UsuarioBasico { Id = "U1", Nombre = "Carlos" });
+        repo.Usuarios.Add(new UsuarioBasico { Id = "U2", Nombre = "Maria" });
+
+        var ctrl = new ClaseController(repo);
+        var clase = new ClaseGrupal { Id = "C-1", Nombre = "Yoga", Dia = "Lunes", Hora = "07:00", CupoMaximo = 1, EntrenadorId = "EG-1" };
+
+        Assert.False(ctrl.GuardarClase(clase, entPer).Exito);
+        Assert.True(ctrl.GuardarClase(clase, entGim).Exito);
+        Assert.Contains("C-1", entGim.ClasesImpartidasIds);
+
+        Assert.True(ctrl.InscribirUsuario("C-1", "U1").Exito);
+        Assert.False(ctrl.InscribirUsuario("C-1", "U1").Exito);
+        Assert.False(ctrl.InscribirUsuario("C-1", "U2").Exito);
+        Assert.True(ctrl.CancelarInscripcion("C-1", "U1").Exito);
+        Assert.False(ctrl.CancelarInscripcion("C-1", "U1").Exito);
+    }
+
+    [Fact]
+    public void FitEfRepository_GeneraBaseDatosConAlMenos40UsuariosYPersisteCambios()
+    {
+        var tempDb = Path.Combine(Path.GetTempPath(), $"fitcr_test_{Guid.NewGuid():N}.db");
+        try
+        {
+            var repo = new FitEfRepository(tempDb);
+
+            var usuarios = repo.ObtenerUsuarios();
+            var entrenadores = repo.ObtenerEntrenadores();
+            var clases = repo.ObtenerClasesGrupales();
+            var pagos = repo.ObtenerPagos();
+
+            Assert.True(usuarios.Count >= 40);
+            Assert.Equal(5, entrenadores.Count);
+            Assert.Equal(7, clases.Count);
+            Assert.Equal(40, pagos.Count);
+
+            var u1 = usuarios[0];
+            u1.ObjetivoFitness = "Fuerza";
+            repo.GuardarUsuario(u1);
+
+            var recargado = repo.ObtenerUsuarios().Find(u => u.Id == u1.Id);
+            Assert.Equal("Fuerza", recargado?.ObjetivoFitness);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            if (File.Exists(tempDb)) File.Delete(tempDb);
+        }
+    }
+}

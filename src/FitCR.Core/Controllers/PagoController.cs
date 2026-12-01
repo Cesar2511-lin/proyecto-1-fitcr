@@ -94,7 +94,7 @@ public class PagoController
         var usuarios = _repositorio.ObtenerUsuarios();
         var avisosGenerados = 0;
 
-        foreach (var pago in pagos.Where(p => p.RequiereAvisoCobro(diasAnticipacion)))
+        foreach (var pago in pagos.Where(p => p.RequiereAvisoCobro(diasAnticipacion)).ToList())
         {
             if (pago.DiasParaVencimiento < 0 && !string.Equals(pago.Estado, "Vencido", StringComparison.OrdinalIgnoreCase))
             {
