@@ -40,6 +40,12 @@ public class ClaseController
         if (string.IsNullOrWhiteSpace(clase.Hora))
             clase.Hora = "08:00";
 
+        if (string.IsNullOrWhiteSpace(clase.HoraFin))
+            clase.HoraFin = "09:00";
+
+        if (string.IsNullOrWhiteSpace(clase.RutinaDescripcion))
+            return (false, "Debe indicar la rutina asignada por el instructor para que los usuarios la revisen antes de inscribirse.");
+
         if (string.IsNullOrWhiteSpace(clase.Id))
         {
             clase.Id = $"CLS-{Guid.NewGuid().ToString()[..6].ToUpper(CultureInfo.InvariantCulture)}";
@@ -57,7 +63,7 @@ public class ClaseController
             }
         }
 
-        return (true, $"Clase '{clase.Nombre}' programada correctamente para el {clase.Dia} a las {clase.Hora}.");
+        return (true, $"Clase '{clase.Nombre}' programada correctamente para el {clase.Dia} ({clase.RangoHorario}).");
     }
 
     public (bool Exito, string Mensaje) InscribirUsuario(string claseId, string usuarioId)
@@ -80,7 +86,7 @@ public class ClaseController
             usuario.Notificaciones.Insert(0, new Notificacion
             {
                 Titulo = $"Reserva Confirmada: {clase.Nombre}",
-                Mensaje = $"Has quedado inscrito en la clase del {clase.Dia} a las {clase.Hora}."
+                Mensaje = $"Has quedado inscrito en la clase del {clase.Dia} ({clase.RangoHorario})."
             });
             _repositorio.GuardarUsuario(usuario);
         }

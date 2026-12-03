@@ -147,6 +147,7 @@ public class FitDbContext : DbContext
         {
             e.ToTable("ClasesGrupales");
             e.HasKey(x => x.Id);
+            e.Ignore(x => x.RangoHorario);
             e.Ignore(x => x.CuposDisponibles);
             e.Ignore(x => x.HayCupo);
             e.Property(x => x.Inscritos)

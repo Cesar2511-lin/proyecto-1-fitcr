@@ -335,16 +335,93 @@ public static class FitDatabaseSeeder
             usuarios.Add(usuario);
         }
 
-        // 4. Clases Grupales vinculadas a EntrenadorGimnasio
+        // 4. Clases Grupales vinculadas a EntrenadorGimnasio con rango horario y rutina del instructor
         var clases = new List<ClaseGrupal>
         {
-            new() { Id = "CLS-01", Nombre = "Spinning Alta Intensidad", EntrenadorId = "ENT-1002", Dia = "Lunes", Hora = "06:30", CupoMaximo = 20, Inscritos = new() { "USR-1001", "USR-1002", "USR-1004" } },
-            new() { Id = "CLS-02", Nombre = "CrossFit Funcional", EntrenadorId = "ENT-1001", Dia = "Martes", Hora = "18:00", CupoMaximo = 18, Inscritos = new() { "USR-1001", "USR-1003" } },
-            new() { Id = "CLS-03", Nombre = "Yoga y Movilidad", EntrenadorId = "ENT-1002", Dia = "Miercoles", Hora = "07:00", CupoMaximo = 22, Inscritos = new() { "USR-1002", "USR-1006" } },
-            new() { Id = "CLS-04", Nombre = "Circuito de Fuerza en Sala", EntrenadorId = "ENT-1001", Dia = "Jueves", Hora = "19:00", CupoMaximo = 16, Inscritos = new() { "USR-1005", "USR-1007" } },
-            new() { Id = "CLS-05", Nombre = "HIIT Quema Grasa", EntrenadorId = "ENT-1001", Dia = "Viernes", Hora = "17:30", CupoMaximo = 20, Inscritos = new() { "USR-1008", "USR-1009" } },
-            new() { Id = "CLS-06", Nombre = "Zumba Fitness", EntrenadorId = "ENT-1002", Dia = "Sabado", Hora = "09:00", CupoMaximo = 25, Inscritos = new() { "USR-1010", "USR-1012" } },
-            new() { Id = "CLS-07", Nombre = "Hora de Gimnasio Abierto", EntrenadorId = "ENT-1001", Dia = "Domingo", Hora = "10:00", CupoMaximo = 35, Inscritos = new() { "USR-1011" } }
+            new()
+            {
+                Id = "CLS-01",
+                Nombre = "Spinning Alta Intensidad",
+                EntrenadorId = "ENT-1002",
+                Dia = "Lunes",
+                Hora = "06:30",
+                HoraFin = "07:20",
+                RutinaDescripcion = "10 min rodaje progresivo en resistencia baja | 30 min intervalos de montaña y sprints 4x4 min | 10 min enfriamiento y estiramiento.",
+                CupoMaximo = 20,
+                Inscritos = new() { "USR-1001", "USR-1002", "USR-1004" }
+            },
+            new()
+            {
+                Id = "CLS-02",
+                Nombre = "CrossFit Funcional",
+                EntrenadorId = "ENT-1001",
+                Dia = "Martes",
+                Hora = "18:00",
+                HoraFin = "19:00",
+                RutinaDescripcion = "10 min movilidad articular | Fuerza: 4x8 Thrusters con mancuerna | WOD AMRAP 18 min: 10 kettlebell swings, 12 saltos al cajon y 200 m remo.",
+                CupoMaximo = 18,
+                Inscritos = new() { "USR-1001", "USR-1003" }
+            },
+            new()
+            {
+                Id = "CLS-03",
+                Nombre = "Yoga y Movilidad",
+                EntrenadorId = "ENT-1002",
+                Dia = "Miercoles",
+                Hora = "07:00",
+                HoraFin = "08:00",
+                RutinaDescripcion = "10 min respiracion diafragmatica | 35 min secuencias Vinyasa de apertura de cadera, espalda y balance | 15 min relajacion guiada.",
+                CupoMaximo = 22,
+                Inscritos = new() { "USR-1002", "USR-1006" }
+            },
+            new()
+            {
+                Id = "CLS-04",
+                Nombre = "Circuito de Fuerza en Sala",
+                EntrenadorId = "ENT-1001",
+                Dia = "Jueves",
+                Hora = "19:00",
+                HoraFin = "20:00",
+                RutinaDescripcion = "Circuito por estaciones (4 rondas x 45s trabajo / 20s descanso): prensa, jalon en polea, press pecho guiado, zancadas y plancha.",
+                CupoMaximo = 16,
+                Inscritos = new() { "USR-1005", "USR-1007" }
+            },
+            new()
+            {
+                Id = "CLS-05",
+                Nombre = "HIIT Quema Grasa",
+                EntrenadorId = "ENT-1001",
+                Dia = "Viernes",
+                Hora = "17:30",
+                HoraFin = "18:15",
+                RutinaDescripcion = "Bloque Tabata 8 rondas (20s esfuerzo / 10s pausa): battle ropes, burpees adaptados, escaladores y saltos de cuerda + core final.",
+                CupoMaximo = 20,
+                Inscritos = new() { "USR-1008", "USR-1009" }
+            },
+            new()
+            {
+                Id = "CLS-06",
+                Nombre = "Zumba Fitness",
+                EntrenadorId = "ENT-1002",
+                Dia = "Sabado",
+                Hora = "09:00",
+                HoraFin = "10:00",
+                RutinaDescripcion = "10 min activacion cardiovascular | 40 min coreografias de intensidad moderada-alta (salsa, merengue, ritmo urbano) | 10 min estiramiento.",
+                CupoMaximo = 25,
+                Inscritos = new() { "USR-1010", "USR-1012" }
+            },
+            new()
+            {
+                Id = "CLS-07",
+                Nombre = "Hora de Gimnasio Abierto",
+                EntrenadorId = "ENT-1001",
+                Dia = "Domingo",
+                Hora = "10:00",
+                HoraFin = "11:30",
+                RutinaDescripcion = "Entrenamiento libre supervisado en sala con asistencia tecnica de postura, carga y uso de maquinas guiadas.",
+                CupoMaximo = 35,
+                Inscritos = new() { "USR-1011" }
+            }
         };
 
         entGim1.ClasesImpartidasIds.AddRange(new[] { "CLS-02", "CLS-04", "CLS-05", "CLS-07" });

@@ -11,9 +11,12 @@ else
 {
     var puedeCrear = Sesion.EsAdministrador || (Sesion.UsuarioAutenticado is Entrenador ent && ent.PuedeProgramarClasesGrupales());
     var entrenadores = UsuarioCtrl.ListarEntrenadores();
+    var clases = ClaseCtrl.ListarClases();
+    var preview = _clasePreview ?? clases.FirstOrDefault();
 
     <div class="card">
         <h2>Clases Grupales y Control de Aforo</h2>
+        <p class="muted">Antes de confirmar su inscripcion, revise la rutina asignada por el instructor y el rango completo de horas de la leccion.</p>
         @if (Sesion.EsEntrenadorPersonal)
         {
             <p class="muted">Nota de rol: Como Entrenador Personal puedes inscribir a tus clientes asignados; la programacion de salas corresponde a Entrenadores de Gimnasio o Administracion.</p>
@@ -24,18 +27,56 @@ else
         }
     </div>
 
+    @if (preview != null)
+    {
+        var instPreview = entrenadores.Find(e => e.Id == preview.EntrenadorId)?.NombreCompleto ?? "Planta";
+        var yaInscrito = Sesion.MiembroActivo != null && preview.Inscritos.Contains(Sesion.MiembroActivo.Id);
+
+        <div class="card" style="border-left: 5px solid #2563eb;">
+            <div class="actions-row" style="justify-content: space-between;">
+                <div>
+                    <h3 style="margin-bottom:4px;">Detalle Previo de Leccion: @preview.Nombre</h3>
+                    <span class="badge badge-blue">@preview.Dia | Rango de horas: @preview.RangoHorario</span>
+                    <span class="muted ml-2">Instructor: <strong>@instPreview</strong> | Cupos disponibles: <strong>@preview.CuposDisponibles / @preview.CupoMaximo</strong></span>
+                </div>
+                <div class="actions-row">
+                    @if (Sesion.MiembroActivo != null)
+                    {
+                        @if (yaInscrito)
+                        {
+                            <button class="btn btn-danger" @onclick="() => Cancelar(preview.Id)">Cancelar Mi Cupo</button>
+                        }
+                        else if (preview.HayCupo)
+                        {
+                            <button class="btn btn-success" @onclick="() => Inscribir(preview.Id)">Aceptar Rutina e Inscribirme</button>
+                        }
+                        else
+                        {
+                            <span class="badge badge-red">Cupo Lleno</span>
+                        }
+                    }
+                </div>
+            </div>
+            <div class="alert alert-info mt-3" style="margin-bottom:0;">
+                <strong>Rutina asignada por el instructor para esta leccion:</strong><br />
+                @preview.RutinaDescripcion
+            </div>
+        </div>
+    }
+
     <div class="grid-2">
         <div class="card">
             <h3>Horarios Programados</h3>
             <table>
-                <thead><tr><th>Modalidad</th><th>Horario</th><th>Instructor</th><th>Cupo</th><th>Accion</th></tr></thead>
+                <thead><tr><th>Modalidad</th><th>Dia y Rango de Horas</th><th>Instructor</th><th>Cupo</th><th>Accion</th></tr></thead>
                 <tbody>
-                    @foreach (var c in ClaseCtrl.ListarClases())
+                    @foreach (var c in clases)
                     {
                         var instNombre = entrenadores.Find(e => e.Id == c.EntrenadorId)?.NombreCompleto ?? "Planta";
-                        <tr>
+                        var esSeleccionada = preview?.Id == c.Id;
+                        <tr style="@(esSeleccionada ? "background:#eff6ff; font-weight:600;" : "")">
                             <td><strong>@c.Nombre</strong></td>
-                            <td>@c.Dia @c.Hora</td>
+                            <td>@c.Dia <br /><span class="muted">@c.RangoHorario</span></td>
                             <td>@instNombre</td>
                             <td>
                                 <span class="badge @(c.HayCupo ? "badge-green" : "badge-red")">
@@ -43,17 +84,9 @@ else
                                 </span>
                             </td>
                             <td class="actions-row">
-                                @if (Sesion.MiembroActivo != null)
-                                {
-                                    @if (c.Inscritos.Contains(Sesion.MiembroActivo.Id))
-                                    {
-                                        <button class="btn btn-danger btn-sm" @onclick="() => Cancelar(c.Id)">Cancelar</button>
-                                    }
-                                    else
-                                    {
-                                        <button class="btn btn-primary btn-sm" @onclick="() => Inscribir(c.Id)">Inscribir</button>
-                                    }
-                                }
+                                <button class="btn @(esSeleccionada ? "btn-success" : "btn-primary") btn-sm" @onclick="() => _clasePreview = c">
+                                    @(esSeleccionada ? "En Vista" : "Ver Rutina y Horario")
+                                </button>
                             </td>
                         </tr>
                     }
@@ -66,15 +99,22 @@ else
             <div class="card">
                 <h3>Programar Nueva Clase Grupal</h3>
                 <div class="form-field"><label>Modalidad</label><input @bind="_nombreClase" /></div>
-                <div class="form-field">
-                    <label>Dia</label>
-                    <select @bind="_diaClase">
-                        <option>Lunes</option><option>Martes</option><option>Miercoles</option>
-                        <option>Jueves</option><option>Viernes</option><option>Sabado</option><option>Domingo</option>
-                    </select>
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label>Dia</label>
+                        <select @bind="_diaClase">
+                            <option>Lunes</option><option>Martes</option><option>Miercoles</option>
+                            <option>Jueves</option><option>Viernes</option><option>Sabado</option><option>Domingo</option>
+                        </select>
+                    </div>
+                    <div class="form-field"><label>Cupo Maximo</label><input type="number" min="3" max="60" @bind="_cupoMaximo" /></div>
+                    <div class="form-field"><label>Hora Inicio (HH:mm)</label><input @bind="_horaClase" /></div>
+                    <div class="form-field"><label>Hora Fin (HH:mm)</label><input @bind="_horaFinClase" /></div>
                 </div>
-                <div class="form-field"><label>Hora (HH:mm)</label><input @bind="_horaClase" /></div>
-                <div class="form-field"><label>Cupo Maximo</label><input type="number" min="3" max="60" @bind="_cupoMaximo" /></div>
+                <div class="form-field">
+                    <label>Rutina Asignada por el Instructor (visible antes de inscribirse)</label>
+                    <textarea rows="3" @bind="_rutinaClase"></textarea>
+                </div>
                 <div class="form-field">
                     <label>Entrenador de Gimnasio</label>
                     <select @bind="_entrenadorClaseId">
@@ -91,12 +131,15 @@ else
 }
 
 @code {
+    private ClaseGrupal? _clasePreview;
     private string _mensaje = string.Empty;
     private bool _exito;
 
-    private string _nombreClase = "Zumba";
+    private string _nombreClase = "Zumba Energetica";
     private string _diaClase = "Miercoles";
     private string _horaClase = "18:00";
+    private string _horaFinClase = "19:00";
+    private string _rutinaClase = "10 min movilidad articular | 40 min coreografia cardiovascular continua | 10 min estiramiento y vuelta a la calma.";
     private int _cupoMaximo = 20;
     private string _entrenadorClaseId = "ENT-1001";
 
@@ -105,6 +148,7 @@ else
         if (Sesion.MiembroActivo == null) return;
         (_exito, _mensaje) = ClaseCtrl.InscribirUsuario(claseId, Sesion.MiembroActivo.Id);
         Sesion.RefrescarDatos();
+        _clasePreview = ClaseCtrl.ListarClases().Find(c => c.Id == claseId);
     }
 
     private void Cancelar(string claseId)
@@ -112,6 +156,7 @@ else
         if (Sesion.MiembroActivo == null) return;
         (_exito, _mensaje) = ClaseCtrl.CancelarInscripcion(claseId, Sesion.MiembroActivo.Id);
         Sesion.RefrescarDatos();
+        _clasePreview = ClaseCtrl.ListarClases().Find(c => c.Id == claseId);
     }
 
     private void CrearClase()
@@ -121,10 +166,16 @@ else
             Nombre = _nombreClase.Trim(),
             Dia = _diaClase,
             Hora = _horaClase.Trim(),
+            HoraFin = _horaFinClase.Trim(),
+            RutinaDescripcion = _rutinaClase.Trim(),
             CupoMaximo = _cupoMaximo,
             EntrenadorId = _entrenadorClaseId
         };
         (_exito, _mensaje) = ClaseCtrl.GuardarClase(clase, Sesion.UsuarioAutenticado);
+        if (_exito)
+        {
+            _clasePreview = clase;
+        }
         Sesion.RefrescarDatos();
     }
 }

@@ -18,10 +18,14 @@ public class ClaseControllerYDataTests
         repo.Usuarios.Add(new UsuarioBasico { Id = "U2", Nombre = "Maria" });
 
         var ctrl = new ClaseController(repo);
-        var clase = new ClaseGrupal { Id = "C-1", Nombre = "Yoga", Dia = "Lunes", Hora = "07:00", CupoMaximo = 1, EntrenadorId = "EG-1" };
+        var claseSinRutina = new ClaseGrupal { Id = "C-0", Nombre = "Yoga", Dia = "Lunes", Hora = "07:00", HoraFin = "08:00", RutinaDescripcion = "", CupoMaximo = 1, EntrenadorId = "EG-1" };
+        Assert.False(ctrl.GuardarClase(claseSinRutina, entGim).Exito);
+
+        var clase = new ClaseGrupal { Id = "C-1", Nombre = "Yoga", Dia = "Lunes", Hora = "07:00", HoraFin = "08:00", RutinaDescripcion = "Respiracion y estiramiento", CupoMaximo = 1, EntrenadorId = "EG-1" };
 
         Assert.False(ctrl.GuardarClase(clase, entPer).Exito);
         Assert.True(ctrl.GuardarClase(clase, entGim).Exito);
+        Assert.Equal("07:00 - 08:00", clase.RangoHorario);
         Assert.Contains("C-1", entGim.ClasesImpartidasIds);
 
         Assert.True(ctrl.InscribirUsuario("C-1", "U1").Exito);
