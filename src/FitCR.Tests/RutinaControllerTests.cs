@@ -60,9 +60,12 @@ public class RutinaControllerTests
         var sesionReal = ctrl.RegistrarEntrenamientoReal(u, new[]
         {
             new Ejercicio { Nombre = "Sentadilla", Series = 3, Repeticiones = 8, PesoKg = 40 }
-        }, 45);
+        }, 45, "Rutina Piernas", new DateTime(2026, 12, 7, 10, 30, 0, DateTimeKind.Local), "Hora Oficial Costa Rica");
         Assert.True(sesionReal.Exito);
         Assert.Equal(960, sesionReal.Sesion!.VolumenLevantadoKg);
+        Assert.Equal("Rutina Piernas", sesionReal.Sesion.RutinaNombre);
+        Assert.Contains("Sentadilla", sesionReal.Sesion.DetalleActividades);
+        Assert.Contains("3x8", sesionReal.Sesion.DetalleActividades);
         Assert.False(ctrl.RegistrarEntrenamientoReal(u, Array.Empty<Ejercicio>(), 45).Exito);
         Assert.False(ctrl.RegistrarEntrenamientoReal(u, new[] { new Ejercicio { Series = 1, Repeticiones = 1 } }, 0).Exito);
     }

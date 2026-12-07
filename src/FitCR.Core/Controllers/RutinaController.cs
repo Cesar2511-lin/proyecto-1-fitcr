@@ -128,13 +128,25 @@ public class RutinaController
     }
 
     /// <summary>
+    /// Construye un texto descriptivo con los ejercicios, series, repeticiones y cargas realizadas.
+    /// </summary>
+    public static string FormatearDetalleActividades(IEnumerable<Ejercicio> ejercicios)
+    {
+        return string.Join(" | ", ejercicios.Select(e =>
+            $"{e.Nombre}: {e.Series}x{e.Repeticiones} ({e.PesoKg:N1} kg)"));
+    }
+
+    /// <summary>
     /// Registra la ejecucion real de una sesion adaptada por el miembro (series, reps y pesos efectivamente levantados)
     /// actualizando su historial fisico para los calculos del panel principal.
     /// </summary>
     public (bool Exito, string Mensaje, Asistencia? Sesion) RegistrarEntrenamientoReal(
         UsuarioBasico usuario,
         IEnumerable<Ejercicio> ejerciciosEjecutados,
-        int minutosEntrenados = 60)
+        int minutosEntrenados = 60,
+        string? nombreRutina = null,
+        DateTime? fechaReal = null,
+        string? origenRegistro = null)
     {
         var ejecutados = ejerciciosEjecutados.Where(e => e.Series > 0 && e.Repeticiones > 0 && e.PesoKg >= 0).ToList();
         if (ejecutados.Count == 0)
@@ -149,10 +161,15 @@ public class RutinaController
 
         var tonelajeReal = Math.Round(ejecutados.Sum(e => e.VolumenLevantadoKg), 1);
         var caloriasReales = Math.Max(80, (int)Math.Round(minutosEntrenados * 6.5 + ejecutados.Sum(e => e.Series) * 5.0));
+        var fechaRegistro = fechaReal ?? DateTime.Now;
 
         var asistencia = new Asistencia
         {
-            Fecha = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            Fecha = fechaRegistro.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            HoraIngreso = fechaRegistro.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+            OrigenRegistro = string.IsNullOrWhiteSpace(origenRegistro) ? "Entrenamiento Real" : origenRegistro,
+            RutinaNombre = string.IsNullOrWhiteSpace(nombreRutina) ? "Entrenamiento Real Adaptado" : nombreRutina,
+            DetalleActividades = FormatearDetalleActividades(ejecutados),
             MinutosEntrenamiento = minutosEntrenados,
             CaloriasQuemadas = caloriasReales,
             VolumenLevantadoKg = tonelajeReal

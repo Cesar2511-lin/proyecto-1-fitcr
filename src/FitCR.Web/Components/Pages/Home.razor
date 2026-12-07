@@ -484,6 +484,10 @@ else if (Sesion.EsAdministrador)
                 Fecha = fechaHoraReal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 HoraIngreso = fechaHoraReal.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
                 OrigenRegistro = origen,
+                RutinaNombre = rutinaDelDia?.Nombre ?? "Entrenamiento Libre",
+                DetalleActividades = rutinaDelDia != null
+                    ? RutinaController.FormatearDetalleActividades(rutinaDelDia.Ejercicios)
+                    : "Sesion general de acondicionamiento fisico",
                 MinutosEntrenamiento = rutinaDelDia?.DuracionMinutos ?? 60,
                 CaloriasQuemadas = rutinaDelDia?.CaloriasTotales > 0 ? rutinaDelDia.CaloriasTotales + 150 : 420,
                 VolumenLevantadoKg = vol

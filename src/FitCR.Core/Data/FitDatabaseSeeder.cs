@@ -1,6 +1,8 @@
+using System.Data;
 using System.Globalization;
 using FitCR.Models;
 using FitCR.Strategies;
+using Microsoft.EntityFrameworkCore;
 
 namespace FitCR.Data;
 
@@ -59,6 +61,7 @@ public static class FitDatabaseSeeder
     public static void InicializarSiVacio(FitDbContext db)
     {
         db.Database.EnsureCreated();
+        AsegurarColumnasAsistencia(db);
 
         if (db.UsuariosBasicos.Any())
         {
@@ -230,16 +233,21 @@ public static class FitDatabaseSeeder
             // Asistencias variables (primeros usuarios con buena racha, ultimos con menor frecuencia / inactividad > 7 dias)
             var cantAsistencias = i % 6 == 5 ? 2 : 6 + (i % 7);
             var diasDesdeUltima = i % 6 == 5 ? 11 : (i % 4);
-            var volumenSesion = usuario.Rutinas[0].VolumenTotalKg;
             for (int a = 0; a < cantAsistencias; a++)
             {
                 var fechaAsis = DateTime.Today.AddDays(-(diasDesdeUltima + a * 2));
+                var rutinaUsada = Controllers.RutinaController.ObtenerRutinaDelDia(usuario, fechaAsis) ?? usuario.Rutinas[a % usuario.Rutinas.Count];
+                var horaEjemplo = a % 2 == 0 ? "07:30:00" : "18:15:00";
                 usuario.HistorialAsistencias.Add(new Asistencia
                 {
                     Fecha = fechaAsis.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    HoraIngreso = horaEjemplo,
+                    OrigenRegistro = "Registro Inicial",
+                    RutinaNombre = rutinaUsada.Nombre,
+                    DetalleActividades = Controllers.RutinaController.FormatearDetalleActividades(rutinaUsada.Ejercicios),
                     MinutosEntrenamiento = 55 + (a % 3) * 10,
                     CaloriasQuemadas = 380 + (a % 4) * 45,
-                    VolumenLevantadoKg = Math.Round(volumenSesion, 0)
+                    VolumenLevantadoKg = Math.Round(rutinaUsada.VolumenTotalKg, 0)
                 });
             }
 
@@ -446,5 +454,51 @@ public static class FitDatabaseSeeder
         db.PagosMensualidad.AddRange(pagos);
         db.Facturas.AddRange(facturas);
         db.SaveChanges();
+    }
+
+    private static void AsegurarColumnasAsistencia(FitDbContext db)
+    {
+        if (!db.Database.IsSqlite())
+        {
+            return;
+        }
+
+        var conn = db.Database.GetDbConnection();
+        var estabaCerrada = conn.State != ConnectionState.Open;
+        if (estabaCerrada)
+        {
+            conn.Open();
+        }
+
+        try
+        {
+            using var cmdInfo = conn.CreateCommand();
+            cmdInfo.CommandText = "PRAGMA table_info(Asistencias);";
+            var columnas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var reader = cmdInfo.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    columnas.Add(reader.GetString(1));
+                }
+            }
+
+            if (!columnas.Contains("RutinaNombre"))
+            {
+                db.Database.ExecuteSqlRaw("ALTER TABLE Asistencias ADD COLUMN RutinaNombre TEXT NOT NULL DEFAULT '';");
+            }
+
+            if (!columnas.Contains("DetalleActividades"))
+            {
+                db.Database.ExecuteSqlRaw("ALTER TABLE Asistencias ADD COLUMN DetalleActividades TEXT NOT NULL DEFAULT '';");
+            }
+        }
+        finally
+        {
+            if (estabaCerrada)
+            {
+                conn.Close();
+            }
+        }
     }
 }

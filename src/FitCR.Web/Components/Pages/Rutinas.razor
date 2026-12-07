@@ -266,10 +266,17 @@ else
         }).ToList();
     }
 
-    private void GuardarEntrenamientoReal()
+    private async Task GuardarEntrenamientoReal()
     {
         if (Sesion.MiembroActivo == null) return;
-        (_exito, _mensaje, _) = RutinaCtrl.RegistrarEntrenamientoReal(Sesion.MiembroActivo, _ejecucionReal, _minutosReales);
+        var (fechaHoraReal, origen) = await HoraPublica.ObtenerFechaHoraRealAsync();
+        (_exito, _mensaje, _) = RutinaCtrl.RegistrarEntrenamientoReal(
+            Sesion.MiembroActivo,
+            _ejecucionReal,
+            _minutosReales,
+            _rutinaSeleccionada?.Nombre,
+            fechaHoraReal,
+            $"Entrenamiento Real ({origen})");
         if (_exito)
         {
             GamificacionCtrl.EvaluarInsignias(Sesion.MiembroActivo);
