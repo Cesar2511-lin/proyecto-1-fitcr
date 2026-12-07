@@ -493,6 +493,7 @@ public static class FitDatabaseSeeder
             AsegurarColumnaSqlite(conn, db, "Facturas", "CondicionVenta", "ALTER TABLE Facturas ADD COLUMN CondicionVenta TEXT NOT NULL DEFAULT '01 - Contado';");
             AsegurarColumnaSqlite(conn, db, "Facturas", "CodigoMedioPagoHacienda", "ALTER TABLE Facturas ADD COLUMN CodigoMedioPagoHacienda TEXT NOT NULL DEFAULT '06 - SINPE Movil';");
             AsegurarColumnaSqlite(conn, db, "Facturas", "Moneda", "ALTER TABLE Facturas ADD COLUMN Moneda TEXT NOT NULL DEFAULT 'CRC';");
+            AsegurarColumnaSqlite(conn, db, "Entrenadores", "ImparteClasesGrupales", "ALTER TABLE Entrenadores ADD COLUMN ImparteClasesGrupales INTEGER NOT NULL DEFAULT 1;");
         }
         finally
         {

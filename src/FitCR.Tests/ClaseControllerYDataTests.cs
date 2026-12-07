@@ -12,8 +12,9 @@ public class ClaseControllerYDataTests
     {
         var repo = new RepositorioMemoriaFake();
         var entGim = new EntrenadorGimnasio { Id = "EG-1", Nombre = "Andrea", Turno = "Vespertino" };
-        var entPer = new EntrenadorPersonal { Id = "EP-1", Nombre = "Marcos", TarifaHora = 18000m };
-        repo.Entrenadores.AddRange(new Entrenador[] { entGim, entPer });
+        var entPer = new EntrenadorPersonal { Id = "EP-1", Nombre = "Marcos", TarifaHora = 18000m, ImparteClasesGrupales = true };
+        var entPerSoloPrivado = new EntrenadorPersonal { Id = "EP-2", Nombre = "Laura", TarifaHora = 18000m, ImparteClasesGrupales = false };
+        repo.Entrenadores.AddRange(new Entrenador[] { entGim, entPer, entPerSoloPrivado });
         repo.Usuarios.Add(new UsuarioBasico { Id = "U1", Nombre = "Carlos" });
         repo.Usuarios.Add(new UsuarioBasico { Id = "U2", Nombre = "Maria" });
 
@@ -22,8 +23,10 @@ public class ClaseControllerYDataTests
         Assert.False(ctrl.GuardarClase(claseSinRutina, entGim).Exito);
 
         var clase = new ClaseGrupal { Id = "C-1", Nombre = "Yoga", Dia = "Lunes", Hora = "07:00", HoraFin = "08:00", RutinaDescripcion = "Respiracion y estiramiento", CupoMaximo = 1, EntrenadorId = "EG-1" };
+        var clasePersonal = new ClaseGrupal { Id = "C-2", Nombre = "Funcional Pro", Dia = "Martes", Hora = "18:00", HoraFin = "19:00", RutinaDescripcion = "Circuito fuerza y core", CupoMaximo = 10, EntrenadorId = "EP-1" };
 
-        Assert.False(ctrl.GuardarClase(clase, entPer).Exito);
+        Assert.False(ctrl.GuardarClase(clase, entPerSoloPrivado).Exito);
+        Assert.True(ctrl.GuardarClase(clasePersonal, entPer).Exito);
         Assert.True(ctrl.GuardarClase(clase, entGim).Exito);
         Assert.Equal("07:00 - 08:00", clase.RangoHorario);
         Assert.Contains("C-1", entGim.ClasesImpartidasIds);

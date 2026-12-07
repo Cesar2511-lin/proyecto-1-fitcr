@@ -34,7 +34,7 @@ public class ClaseController
     {
         if (solicitante is Entrenador ent && !ent.PuedeProgramarClasesGrupales())
         {
-            return (false, "Solo un Entrenador de Gimnasio o Administrador puede programar clases grupales.");
+            return (false, "Este entrenador no tiene habilitada la programacion de clases grupales.");
         }
 
         if (string.IsNullOrWhiteSpace(clase.Nombre))

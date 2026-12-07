@@ -11,16 +11,14 @@ else
 {
     var puedeCrear = Sesion.EsAdministrador || (Sesion.UsuarioAutenticado is Entrenador ent && ent.PuedeProgramarClasesGrupales());
     var entrenadores = UsuarioCtrl.ListarEntrenadores();
+    var instructoresHabilitados = entrenadores.Where(e => e.PuedeProgramarClasesGrupales()).ToList();
+    var usuarios = UsuarioCtrl.ListarUsuarios();
     var clases = ClaseCtrl.ListarClases();
     var preview = _clasePreview ?? clases.FirstOrDefault();
 
     <div class="card">
         <h2>Clases Grupales y Control de Aforo</h2>
         <p class="muted">Antes de confirmar su inscripcion, revise la rutina asignada por el instructor y el rango completo de horas de la leccion.</p>
-        @if (Sesion.EsEntrenadorPersonal)
-        {
-            <p class="muted">Nota de rol: Como Entrenador Personal puedes inscribir a tus clientes asignados; la programacion de salas corresponde a Entrenadores de Gimnasio o Administracion.</p>
-        }
         @if (!string.IsNullOrEmpty(_mensaje))
         {
             <div class="alert @(_exito ? "alert-success" : "alert-error")">@_mensaje</div>
@@ -44,11 +42,11 @@ else
                     {
                         @if (yaInscrito)
                         {
-                            <button class="btn btn-danger" @onclick="() => Cancelar(preview.Id)">Cancelar Mi Cupo</button>
+                            <button class="btn btn-danger" @onclick="() => Cancelar(preview.Id)">Cancelar Cupo</button>
                         }
                         else if (preview.HayCupo)
                         {
-                            <button class="btn btn-success" @onclick="() => Inscribir(preview.Id)">Aceptar Rutina e Inscribirme</button>
+                            <button class="btn btn-success" @onclick="() => Inscribir(preview.Id)">Aceptar Rutina e Inscribir</button>
                         }
                         else
                         {
@@ -61,6 +59,16 @@ else
                 <strong>Rutina asignada por el instructor para esta leccion:</strong><br />
                 @preview.RutinaDescripcion
             </div>
+            @if (puedeCrear)
+            {
+                var nombresInscritos = preview.Inscritos
+                    .Select(id => usuarios.Find(u => u.Id == id)?.NombreCompleto ?? id)
+                    .ToList();
+                <p class="muted mt-2" style="margin-bottom:0;">
+                    <strong>Seguimiento de inscritos (@nombresInscritos.Count):</strong>
+                    @(nombresInscritos.Count == 0 ? "Sin miembros inscritos aun." : string.Join(", ", nombresInscritos))
+                </p>
+            }
         </div>
     }
 
@@ -126,15 +134,15 @@ else
                     <textarea rows="3" @bind="_rutinaClase"></textarea>
                 </div>
                 <div class="form-field">
-                    <label>Entrenador de Gimnasio</label>
+                    <label>Instructor Responsable (Personal o de Gimnasio)</label>
                     <select @bind="_entrenadorClaseId">
-                        @foreach (var eg in entrenadores.Where(e => e is EntrenadorGimnasio))
+                        @foreach (var entOpt in instructoresHabilitados)
                         {
-                            <option value="@eg.Id">@eg.NombreCompleto (@eg.ObtenerResumenOperativo())</option>
+                            <option value="@entOpt.Id">@entOpt.NombreCompleto (@entOpt.Especialidad)</option>
                         }
                     </select>
                 </div>
-                <button class="btn btn-success mt-2" @onclick="CrearClase">Programar Clase</button>
+                <button class="btn btn-success mt-2" @onclick="CrearClase">Guardar Clase y Rutina</button>
             </div>
         }
     </div>
@@ -152,7 +160,20 @@ else
     private string _horaFinClase = "19:00";
     private string _rutinaClase = "10 min movilidad articular | 40 min coreografia cardiovascular continua | 10 min estiramiento y vuelta a la calma.";
     private int _cupoMaximo = 20;
-    private string _entrenadorClaseId = "ENT-1001";
+    private string _entrenadorClaseId = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        if (Sesion.UsuarioAutenticado is Entrenador ent && ent.PuedeProgramarClasesGrupales())
+        {
+            _entrenadorClaseId = ent.Id;
+        }
+        else
+        {
+            _entrenadorClaseId = UsuarioCtrl.ListarEntrenadores()
+                .FirstOrDefault(e => e.PuedeProgramarClasesGrupales())?.Id ?? string.Empty;
+        }
+    }
 
     private void CargarClaseParaEditar(ClaseGrupal c)
     {
@@ -190,6 +211,10 @@ else
 
     private void CrearClase()
     {
+        var existentes = _claseEditandoId != null
+            ? ClaseCtrl.ListarClases().Find(c => c.Id == _claseEditandoId)?.Inscritos.ToList() ?? new List<string>()
+            : new List<string>();
+
         var clase = new ClaseGrupal
         {
             Id = _claseEditandoId ?? string.Empty,
@@ -199,7 +224,8 @@ else
             HoraFin = _horaFinClase.Trim(),
             RutinaDescripcion = _rutinaClase.Trim(),
             CupoMaximo = _cupoMaximo,
-            EntrenadorId = _entrenadorClaseId
+            EntrenadorId = _entrenadorClaseId,
+            Inscritos = existentes
         };
         (_exito, _mensaje) = ClaseCtrl.GuardarClase(clase, Sesion.UsuarioAutenticado);
         if (_exito)

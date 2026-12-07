@@ -14,7 +14,12 @@ else
 
     var lista = propietario switch
     {
-        UsuarioBasico ub => ub.Notificaciones,
+        UsuarioBasico ub => Sesion.EsEntrenador
+            ? ub.Notificaciones
+                .Where(n => !n.Titulo.StartsWith("Aviso de cobro", StringComparison.OrdinalIgnoreCase) &&
+                            !n.Titulo.StartsWith("Factura Generada", StringComparison.OrdinalIgnoreCase))
+                .ToList()
+            : ub.Notificaciones,
         Entrenador ent => ent.Notificaciones,
         _ => new List<Notificacion>()
     };
@@ -77,7 +82,7 @@ else
 }
 
 @code {
-    private bool _verMisAlertasEntrenador;
+    private bool _verMisAlertasEntrenador = true;
     private string _mensaje = string.Empty;
 
     private void MarcarLeida(Persona? propietario, string notifId)
