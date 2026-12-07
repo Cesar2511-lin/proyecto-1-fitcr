@@ -269,20 +269,63 @@ public class UsuarioController
             return (false, "Usuario no encontrado.");
         }
 
-        usuario.EntrenadorAsignadoId = string.IsNullOrWhiteSpace(entrenadorId) ? null : entrenadorId;
-        _repositorio.GuardarUsuario(usuario);
+        var anteriorId = usuario.EntrenadorAsignadoId;
+        var nuevoId = string.IsNullOrWhiteSpace(entrenadorId) ? null : entrenadorId.Trim();
+        usuario.EntrenadorAsignadoId = nuevoId;
 
-        if (!string.IsNullOrWhiteSpace(entrenadorId))
+        var entrenadores = _repositorio.ObtenerEntrenadores();
+        if (!string.IsNullOrWhiteSpace(anteriorId) && !string.Equals(anteriorId, nuevoId, StringComparison.OrdinalIgnoreCase))
         {
-            var ent = _repositorio.ObtenerEntrenadores().Find(e => e.Id == entrenadorId);
-            if (ent is EntrenadorPersonal ep && !ep.ClientesAsignadosIds.Contains(usuario.Id))
+            var entAnterior = entrenadores.Find(e => e.Id == anteriorId);
+            if (entAnterior != null)
             {
-                ep.ClientesAsignadosIds.Add(usuario.Id);
-                _repositorio.GuardarEntrenador(ep);
+                if (entAnterior is EntrenadorPersonal epAnt)
+                {
+                    epAnt.ClientesAsignadosIds.Remove(usuario.Id);
+                }
+                entAnterior.Notificaciones.Insert(0, new Notificacion
+                {
+                    Titulo = $"Cambio de entrenador asignado: {usuario.NombreCompleto}",
+                    Mensaje = "El miembro actualizo su asignacion de entrenador en el gimnasio."
+                });
+                _repositorio.GuardarEntrenador(entAnterior);
             }
         }
 
-        return (true, $"Entrenador asignado correctamente a {usuario.NombreCompleto}.");
+        string nombreNuevo = "Sin entrenador asignado (Sala)";
+        if (!string.IsNullOrWhiteSpace(nuevoId))
+        {
+            var ent = entrenadores.Find(e => e.Id == nuevoId);
+            if (ent == null)
+            {
+                return (false, "El entrenador seleccionado no existe.");
+            }
+
+            nombreNuevo = ent.NombreCompleto;
+            if (ent is EntrenadorPersonal ep && !ep.ClientesAsignadosIds.Contains(usuario.Id))
+            {
+                ep.ClientesAsignadosIds.Add(usuario.Id);
+            }
+
+            if (!string.Equals(anteriorId, nuevoId, StringComparison.OrdinalIgnoreCase))
+            {
+                ent.Notificaciones.Insert(0, new Notificacion
+                {
+                    Titulo = $"Nuevo miembro asignado: {usuario.NombreCompleto}",
+                    Mensaje = $"{usuario.NombreCompleto} te selecciono como su entrenador asignado ({usuario.ObjetivoFitness})."
+                });
+                _repositorio.GuardarEntrenador(ent);
+            }
+        }
+
+        usuario.Notificaciones.Insert(0, new Notificacion
+        {
+            Titulo = "Actualizacion de Entrenador Asignado",
+            Mensaje = $"Tu estado actual de asignacion es: {nombreNuevo}."
+        });
+        _repositorio.GuardarUsuario(usuario);
+
+        return (true, $"Asignacion actualizada: {nombreNuevo}.");
     }
 
     /// <summary>
@@ -470,14 +513,15 @@ public class UsuarioController
     }
 
     /// <summary>
-    /// Registra el objetivo fitness y observaciones del miembro y notifica a todos los entrenadores (destacando al entrenador asignado si existe).
+    /// Registra el objetivo fitness y comentarios del miembro, y envia la solicitud de rutina a un entrenador especifico o de forma global.
     /// </summary>
     public (bool Exito, string Mensaje) SolicitarRutinaPersonalizada(
         UsuarioBasico usuario,
         string objetivo,
         int frecuenciaSemanal,
         double pesoObjetivoKg,
-        string notaCliente = "")
+        string notaCliente = "",
+        string? entrenadorDestinoId = null)
     {
         if (!string.Equals(usuario.Estado, "Activo", StringComparison.OrdinalIgnoreCase))
         {
@@ -499,20 +543,53 @@ public class UsuarioController
             return (false, "Indique un peso meta valido en kilogramos.");
         }
 
+        var esDirecta = !string.IsNullOrWhiteSpace(entrenadorDestinoId);
+        Entrenador? entrenadorDestino = null;
+        if (esDirecta)
+        {
+            entrenadorDestino = _repositorio.ObtenerEntrenadores().Find(e =>
+                e.Id == entrenadorDestinoId!.Trim() &&
+                string.Equals(e.Estado, "Activo", StringComparison.OrdinalIgnoreCase));
+            if (entrenadorDestino == null)
+            {
+                return (false, "El entrenador seleccionado no existe o no se encuentra activo.");
+            }
+        }
+
         usuario.ObjetivoFitness = objetivo.Trim();
         usuario.FrecuenciaSemanalObjetivo = frecuenciaSemanal;
         usuario.PesoObjetivoKg = Math.Round(pesoObjetivoKg, 1);
         usuario.NotaObjetivoCliente = (notaCliente ?? string.Empty).Trim();
         usuario.SolicitudRutinaPendiente = true;
+        usuario.EntrenadorSolicitudId = entrenadorDestino?.Id;
 
         var detalleNota = string.IsNullOrWhiteSpace(usuario.NotaObjetivoCliente)
-            ? "Sin observaciones adicionales."
-            : $"Preferencias: {usuario.NotaObjetivoCliente}";
+            ? "Sin comentarios adicionales."
+            : $"Comentarios del miembro: {usuario.NotaObjetivoCliente}";
+
+        if (entrenadorDestino != null)
+        {
+            usuario.Notificaciones.Insert(0, new Notificacion
+            {
+                Titulo = $"Solicitud Directa de Rutina ({usuario.ObjetivoFitness})",
+                Mensaje = $"Enviada directamente a {entrenadorDestino.NombreCompleto} ({usuario.FrecuenciaSemanalObjetivo} dias/sem, peso meta {usuario.PesoObjetivoKg:F1} kg). {detalleNota}"
+            });
+            _repositorio.GuardarUsuario(usuario);
+
+            entrenadorDestino.Notificaciones.Insert(0, new Notificacion
+            {
+                Titulo = $"Solicitud Directa de Rutina para Ti: {usuario.NombreCompleto}",
+                Mensaje = $"Objetivo: {usuario.ObjetivoFitness} | {usuario.FrecuenciaSemanalObjetivo} dias/sem | Peso meta: {usuario.PesoObjetivoKg:F1} kg. {detalleNota}"
+            });
+            _repositorio.GuardarEntrenador(entrenadorDestino);
+
+            return (true, $"Solicitud enviada directamente a {entrenadorDestino.NombreCompleto}.");
+        }
 
         usuario.Notificaciones.Insert(0, new Notificacion
         {
-            Titulo = $"Objetivo enviado: {usuario.ObjetivoFitness}",
-            Mensaje = $"Se notifico a los entrenadores tu meta ({usuario.FrecuenciaSemanalObjetivo} dias/semana, peso meta {usuario.PesoObjetivoKg:F1} kg). {detalleNota}"
+            Titulo = $"Objetivo Global enviado: {usuario.ObjetivoFitness}",
+            Mensaje = $"Se notifico a todos los entrenadores ({usuario.FrecuenciaSemanalObjetivo} dias/semana, peso meta {usuario.PesoObjetivoKg:F1} kg). {detalleNota}"
         });
         _repositorio.GuardarUsuario(usuario);
 
@@ -528,13 +605,13 @@ public class UsuarioController
             {
                 Titulo = esAsignado
                     ? $"Solicitud Prioritaria de Rutina (Cliente Asignado): {usuario.NombreCompleto}"
-                    : $"Nueva Solicitud de Rutina Personalizada: {usuario.NombreCompleto}",
+                    : $"Nueva Solicitud Global de Rutina: {usuario.NombreCompleto}",
                 Mensaje = $"Objetivo: {usuario.ObjetivoFitness} | {usuario.FrecuenciaSemanalObjetivo} dias/sem | Peso meta: {usuario.PesoObjetivoKg:F1} kg. {detalleNota}"
             });
             _repositorio.GuardarEntrenador(ent);
         }
 
-        return (true, $"Objetivo '{usuario.ObjetivoFitness}' registrado y notificado a {entrenadoresActivos.Count} entrenador(es).");
+        return (true, $"Objetivo '{usuario.ObjetivoFitness}' enviado de forma global a {entrenadoresActivos.Count} entrenador(es).");
     }
 
     /// <summary>

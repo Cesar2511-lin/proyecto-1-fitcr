@@ -22,6 +22,7 @@ public class UsuarioBasico : Persona
     public int FrecuenciaSemanalObjetivo { get; set; } = 4;
     public string NotaObjetivoCliente { get; set; } = string.Empty;
     public bool SolicitudRutinaPendiente { get; set; }
+    public string? EntrenadorSolicitudId { get; set; }
 
     public List<Rutina> Rutinas { get; set; } = new();
     public List<Asistencia> HistorialAsistencias { get; set; } = new();

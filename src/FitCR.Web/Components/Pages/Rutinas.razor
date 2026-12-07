@@ -120,19 +120,32 @@ else if (Sesion.EsEntrenador || Sesion.EsAdministrador)
                 <h3>Solicitudes de Rutina Personalizada (@solicitudesPendientes.Count) — Visibles para Todos los Entrenadores</h3>
                 <div class="table-wrap">
                     <table>
-                        <thead><tr><th>Miembro</th><th>Objetivo</th><th>Meta</th><th>Entrenador Asignado</th><th>Indicaciones del Usuario</th><th>Accion</th></tr></thead>
+                        <thead><tr><th>Miembro</th><th>Destino</th><th>Objetivo</th><th>Meta</th><th>Entrenador Asignado</th><th>Comentarios</th><th>Accion</th></tr></thead>
                         <tbody>
                             @foreach (var sol in solicitudesPendientes)
                             {
                                 var nombreAsig = string.IsNullOrWhiteSpace(sol.EntrenadorAsignadoId)
-                                    ? "Abierta a cualquier entrenador"
+                                    ? "Sin asignar (Sala)"
                                     : (instructores.Find(e => e.Id == sol.EntrenadorAsignadoId)?.NombreCompleto ?? sol.EntrenadorAsignadoId);
+                                var nombreDest = string.IsNullOrWhiteSpace(sol.EntrenadorSolicitudId)
+                                    ? null
+                                    : (instructores.Find(e => e.Id == sol.EntrenadorSolicitudId)?.NombreCompleto ?? sol.EntrenadorSolicitudId);
                                 <tr>
                                     <td><strong>@sol.NombreCompleto</strong></td>
+                                    <td>
+                                        @if (nombreDest != null)
+                                        {
+                                            <span class="badge badge-amber">Directa: @nombreDest</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge badge-blue">Global (Todos)</span>
+                                        }
+                                    </td>
                                     <td><span class="badge badge-blue">@sol.ObjetivoFitness</span></td>
                                     <td>@sol.FrecuenciaSemanalObjetivo d/sem | @sol.PesoObjetivoKg.ToString("F1") kg</td>
                                     <td>@nombreAsig</td>
-                                    <td>@(string.IsNullOrWhiteSpace(sol.NotaObjetivoCliente) ? "Sin notas adicionales" : sol.NotaObjetivoCliente)</td>
+                                    <td>@(string.IsNullOrWhiteSpace(sol.NotaObjetivoCliente) ? "Sin comentarios" : sol.NotaObjetivoCliente)</td>
                                     <td><button class="btn btn-success btn-sm" @onclick="() => AtenderSolicitud(sol.Id)">Atender y Crear Rutina</button></td>
                                 </tr>
                             }
@@ -327,10 +340,34 @@ else if (Sesion.MiembroActivo != null)
 
     @if (_mostrarSolicitudMiembro)
     {
+        var entrenadoresActivos = UsuarioCtrl.ListarEntrenadores()
+            .Where(e => string.Equals(e.Estado, "Activo", StringComparison.OrdinalIgnoreCase))
+            .ToList();
         <div class="card" style="border-left: 5px solid #2563eb;">
             <h3>Indicar Mis Objetivos y Solicitar Rutina Personalizada</h3>
-            <p class="muted">Tus metas se enviaran con notificacion a todos los entrenadores (con prioridad a tu entrenador asignado si tienes uno) para que creen o ajusten tu plan.</p>
-            <div class="form-grid">
+            <div class="alert alert-info mt-2">
+                <strong>Advertencias:</strong> Puedes enviar esta solicitud <strong>directamente a un entrenador especifico</strong> o de forma <strong>Global a todos los entrenadores</strong>. Incluye comentarios sobre lesiones o preferencias antes de confirmar.
+            </div>
+            <div class="form-grid mt-2">
+                <div class="form-field">
+                    <label>Modalidad de Envio</label>
+                    <select @bind="_modoEnvioSolicitud">
+                        <option value="Global">Global (Todos los entrenadores)</option>
+                        <option value="Directa">Directa a un Entrenador Especifico</option>
+                    </select>
+                </div>
+                @if (_modoEnvioSolicitud == "Directa")
+                {
+                    <div class="form-field">
+                        <label>Entrenador Destino</label>
+                        <select @bind="_entrenadorDestinoSolicitud">
+                            @foreach (var entOpt in entrenadoresActivos)
+                            {
+                                <option value="@entOpt.Id">@entOpt.NombreCompleto (@entOpt.Especialidad)</option>
+                            }
+                        </select>
+                    </div>
+                }
                 <div class="form-field">
                     <label>Objetivo Deseado</label>
                     <select @bind="_objetivoSolicitud">
@@ -344,10 +381,14 @@ else if (Sesion.MiembroActivo != null)
                 <div class="form-field"><label>Peso Meta (kg)</label><input type="number" step="0.5" min="30" max="250" @bind="_pesoMetaSolicitud" /></div>
             </div>
             <div class="form-field">
-                <label>Preferencias o indicaciones para los entrenadores</label>
+                <label>Comentarios o indicaciones para el entrenador</label>
                 <textarea rows="2" @bind="_notaSolicitud" placeholder="Ej. Enfoque en fuerza de piernas y abdomen, 4 dias por semana."></textarea>
             </div>
-            <button class="btn btn-success" @onclick="EnviarSolicitudDesdeRutinas">Enviar Objetivo y Notificar a Entrenadores</button>
+            <label class="actions-row mt-2" style="cursor:pointer;">
+                <input type="checkbox" @bind="_confirmoSolicitudMiembro" />
+                <span>Confirmo mis objetivos, advertencias y comentarios antes de enviar.</span>
+            </label>
+            <button class="btn btn-success mt-2" disabled="@(!_confirmoSolicitudMiembro)" @onclick="EnviarSolicitudDesdeRutinas">Enviar Solicitud de Rutina</button>
         </div>
     }
 
@@ -447,6 +488,9 @@ else if (Sesion.MiembroActivo != null)
     private string _notaSeguimiento = string.Empty;
 
     private bool _mostrarSolicitudMiembro;
+    private string _modoEnvioSolicitud = "Global";
+    private string _entrenadorDestinoSolicitud = string.Empty;
+    private bool _confirmoSolicitudMiembro;
     private string _objetivoSolicitud = "Hipertrofia";
     private int _frecuenciaSolicitud = 4;
     private double _pesoMetaSolicitud = 70;
@@ -508,6 +552,9 @@ else if (Sesion.MiembroActivo != null)
             _frecuenciaSolicitud = Sesion.MiembroActivo.FrecuenciaSemanalObjetivo;
             _pesoMetaSolicitud = Sesion.MiembroActivo.PesoObjetivoKg;
             _notaSolicitud = Sesion.MiembroActivo.NotaObjetivoCliente;
+            _entrenadorDestinoSolicitud = !string.IsNullOrWhiteSpace(Sesion.MiembroActivo.EntrenadorAsignadoId)
+                ? Sesion.MiembroActivo.EntrenadorAsignadoId
+                : (UsuarioCtrl.ListarEntrenadores().FirstOrDefault(e => e.Estado == "Activo")?.Id ?? string.Empty);
             var rutinaHoy = RutinaController.ObtenerRutinaDelDia(Sesion.MiembroActivo, _fechaRealConsulta);
             if (rutinaHoy != null)
             {
@@ -527,15 +574,18 @@ else if (Sesion.MiembroActivo != null)
     private void EnviarSolicitudDesdeRutinas()
     {
         if (Sesion.UsuarioAutenticado is not UsuarioBasico miembro) return;
+        var destino = _modoEnvioSolicitud == "Directa" ? _entrenadorDestinoSolicitud : null;
         (_exito, _mensaje) = UsuarioCtrl.SolicitarRutinaPersonalizada(
             miembro,
             _objetivoSolicitud,
             _frecuenciaSolicitud,
             _pesoMetaSolicitud,
-            _notaSolicitud);
+            _notaSolicitud,
+            destino);
         if (_exito)
         {
             _mostrarSolicitudMiembro = false;
+            _confirmoSolicitudMiembro = false;
             Sesion.RefrescarDatos();
         }
     }

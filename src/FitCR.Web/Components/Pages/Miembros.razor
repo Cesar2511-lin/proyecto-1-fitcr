@@ -8,6 +8,11 @@
 }
 else if (Sesion.UsuarioAutenticado is UsuarioBasico miembro)
 {
+    var entrenadoresActivos = UsuarioCtrl.ListarEntrenadores()
+        .Where(e => string.Equals(e.Estado, "Activo", StringComparison.OrdinalIgnoreCase))
+        .ToList();
+    var entrenadorActual = entrenadoresActivos.Find(e => e.Id == miembro.EntrenadorAsignadoId);
+
     <div class="grid-2">
         <div class="card">
             <h2>Mi Perfil y Biometria</h2>
@@ -23,8 +28,32 @@ else if (Sesion.UsuarioAutenticado is UsuarioBasico miembro)
                 <div class="form-field"><label>Peso Actual (kg)</label><input type="number" step="0.1" @bind="_peso" /></div>
                 <div class="form-field"><label>Altura (m)</label><input type="number" step="0.01" @bind="_altura" /></div>
             </div>
-            <p class="muted">Objetivo actual: <strong>@miembro.ObjetivoFitness</strong> | Peso Meta: <strong>@miembro.PesoObjetivoKg.ToString("F1") kg</strong> | IMC: <strong>@miembro.IMC.ToString("F1")</strong></p>
+            <p class="muted">
+                <strong>Objetivo actual:</strong> @miembro.ObjetivoFitness | <strong>Peso Meta:</strong> @miembro.PesoObjetivoKg.ToString("F1") kg | <strong>IMC:</strong> @miembro.IMC.ToString("F1")<br />
+                <strong>Entrenador asignado:</strong>
+                @if (entrenadorActual != null)
+                {
+                    <span class="badge badge-green">@entrenadorActual.NombreCompleto (@entrenadorActual.Especialidad)</span>
+                }
+                else
+                {
+                    <span class="badge badge-amber">Sin entrenador personal asignado (Sala)</span>
+                }
+            </p>
             <button class="btn btn-primary" @onclick="GuardarPerfilPropio">Guardar Mis Datos</button>
+
+            <hr style="margin:14px 0; border:none; border-top:1px solid #e2e8f0;" />
+            <h4>Cambiar Mi Entrenador Asignado</h4>
+            <div class="actions-row mt-2">
+                <select @bind="_entrenadorAsignadoId" style="flex:1; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px;">
+                    <option value="">-- Sin entrenador asignado (Entrenamiento en Sala) --</option>
+                    @foreach (var entOpt in entrenadoresActivos)
+                    {
+                        <option value="@entOpt.Id">@entOpt.NombreCompleto (@entOpt.Rol - @entOpt.Especialidad)</option>
+                    }
+                </select>
+                <button class="btn btn-secondary btn-sm" @onclick="CambiarEntrenadorPropio">Cambiar Entrenador</button>
+            </div>
         </div>
 
         <div class="card">
@@ -37,8 +66,34 @@ else if (Sesion.UsuarioAutenticado is UsuarioBasico miembro)
 
     <div class="card">
         <h3>Indicar Mis Objetivos y Solicitar Rutina Personalizada</h3>
-        <p class="muted">Envia tus objetivos y preferencias directamente a todos los entrenadores del gimnasio (con prioridad a tu entrenador asignado si tienes uno) para que te asignen una rutina a tu medida.</p>
-        <div class="form-grid">
+        <div class="alert alert-info mt-2">
+            <strong>Advertencias y Recomendaciones antes de Enviar:</strong>
+            <ul style="margin:6px 0 0 18px;">
+                <li><strong>Envio Directo vs Global:</strong> Puede enviar la solicitud <em>directamente a un entrenador especifico</em> (solo ese profesional recibe la alerta) o de forma <em>Global</em> a todos los entrenadores activos del gimnasio para atencion mas rapida.</li>
+                <li><strong>Comentarios y Salud:</strong> Indique lesiones, limitaciones fisicas, horarios o enfoque muscular en sus comentarios para que el entrenador diseñe una rutina segura y personalizada.</li>
+                <li><strong>Visibilidad y Trazabilidad:</strong> La solicitud quedara registrada y al crearse su rutina se notificara a todos los involucrados con el nombre del entrenador que la creo.</li>
+            </ul>
+        </div>
+        <div class="form-grid mt-2">
+            <div class="form-field">
+                <label>Tipo de Envio de Solicitud</label>
+                <select @bind="_modoEnvioSolicitud">
+                    <option value="Global">Envio Global (Todos los entrenadores activos)</option>
+                    <option value="Directa">Directa a un Entrenador Especifico</option>
+                </select>
+            </div>
+            @if (_modoEnvioSolicitud == "Directa")
+            {
+                <div class="form-field">
+                    <label>Elegir Entrenador Especifico</label>
+                    <select @bind="_entrenadorDestinoId">
+                        @foreach (var entOpt in entrenadoresActivos)
+                        {
+                            <option value="@entOpt.Id">@entOpt.NombreCompleto (@entOpt.Especialidad)</option>
+                        }
+                    </select>
+                </div>
+            }
             <div class="form-field">
                 <label>Objetivo en el Gimnasio</label>
                 <select @bind="_objetivo">
@@ -52,10 +107,16 @@ else if (Sesion.UsuarioAutenticado is UsuarioBasico miembro)
             <div class="form-field"><label>Peso Meta (kg)</label><input type="number" step="0.5" min="30" max="250" @bind="_pesoMeta" /></div>
         </div>
         <div class="form-field">
-            <label>Indicaciones, enfoque muscular o lesiones para el entrenador</label>
+            <label>Comentarios, indicaciones, enfoque muscular o lesiones para el entrenador</label>
             <textarea rows="2" @bind="_notaObjetivoCliente" placeholder="Ej. Quiero fortalecer espalda y piernas, entreno en las tardes sin impacto fuerte en rodilla."></textarea>
         </div>
-        <button class="btn btn-success" @onclick="EnviarObjetivoAEntrenadores">Enviar Objetivo y Notificar a Entrenadores</button>
+        <label class="actions-row mt-2" style="cursor:pointer;">
+            <input type="checkbox" @bind="_confirmoEnvioObjetivo" />
+            <span>Confirmo que revise mis objetivos, advertencias y comentarios antes de enviar la solicitud.</span>
+        </label>
+        <button class="btn btn-success mt-2" disabled="@(!_confirmoEnvioObjetivo)" @onclick="EnviarObjetivoAEntrenadores">
+            @(_modoEnvioSolicitud == "Directa" ? "Solicitar Directamente al Entrenador" : "Enviar Solicitud Global a Entrenadores")
+        </button>
     </div>
 
     <div class="card">
@@ -328,6 +389,9 @@ else
     private int _frecuenciaMeta = 4;
     private string _observaciones = string.Empty;
     private string _notaObjetivoCliente = string.Empty;
+    private string _modoEnvioSolicitud = "Global";
+    private string _entrenadorDestinoId = string.Empty;
+    private bool _confirmoEnvioObjetivo;
 
     protected override void OnInitialized()
     {
@@ -376,6 +440,9 @@ else
         _musculoMeta = u.MusculoObjetivoPct;
         _frecuenciaMeta = u.FrecuenciaSemanalObjetivo;
         _notaObjetivoCliente = u.NotaObjetivoCliente;
+        _entrenadorDestinoId = !string.IsNullOrWhiteSpace(u.EntrenadorAsignadoId)
+            ? u.EntrenadorAsignadoId
+            : (UsuarioCtrl.ListarEntrenadores().FirstOrDefault(e => e.Estado == "Activo")?.Id ?? string.Empty);
     }
 
     private void LimpiarEdicionAdmin()
@@ -416,15 +483,32 @@ else
         }
     }
 
+    private void CambiarEntrenadorPropio()
+    {
+        if (Sesion.UsuarioAutenticado is not UsuarioBasico miembro) return;
+        (_exito, _mensaje) = UsuarioCtrl.AsignarEntrenadorAUsuario(miembro.Id, _entrenadorAsignadoId);
+        if (_exito && !string.IsNullOrWhiteSpace(_entrenadorAsignadoId))
+        {
+            _entrenadorDestinoId = _entrenadorAsignadoId;
+        }
+        Sesion.RefrescarDatos();
+    }
+
     private void EnviarObjetivoAEntrenadores()
     {
         if (Sesion.UsuarioAutenticado is not UsuarioBasico miembro) return;
+        var destino = _modoEnvioSolicitud == "Directa" ? _entrenadorDestinoId : null;
         (_exito, _mensaje) = UsuarioCtrl.SolicitarRutinaPersonalizada(
             miembro,
             _objetivo,
             _frecuenciaMeta,
             _pesoMeta,
-            _notaObjetivoCliente);
+            _notaObjetivoCliente,
+            destino);
+        if (_exito)
+        {
+            _confirmoEnvioObjetivo = false;
+        }
         Sesion.RefrescarDatos();
     }
 

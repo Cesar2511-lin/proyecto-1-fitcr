@@ -502,6 +502,7 @@ public static class FitDatabaseSeeder
             AsegurarColumnaSqlite(conn, db, "Entrenadores", "ImparteClasesGrupales", "ALTER TABLE Entrenadores ADD COLUMN ImparteClasesGrupales INTEGER NOT NULL DEFAULT 1;");
             AsegurarColumnaSqlite(conn, db, "UsuariosBasicos", "NotaObjetivoCliente", "ALTER TABLE UsuariosBasicos ADD COLUMN NotaObjetivoCliente TEXT NOT NULL DEFAULT '';");
             AsegurarColumnaSqlite(conn, db, "UsuariosBasicos", "SolicitudRutinaPendiente", "ALTER TABLE UsuariosBasicos ADD COLUMN SolicitudRutinaPendiente INTEGER NOT NULL DEFAULT 0;");
+            AsegurarColumnaSqlite(conn, db, "UsuariosBasicos", "EntrenadorSolicitudId", "ALTER TABLE UsuariosBasicos ADD COLUMN EntrenadorSolicitudId TEXT;");
             AsegurarColumnaSqlite(conn, db, "Rutinas", "CreadaPorId", "ALTER TABLE Rutinas ADD COLUMN CreadaPorId TEXT NOT NULL DEFAULT '';");
             AsegurarColumnaSqlite(conn, db, "Rutinas", "CreadaPorNombre", "ALTER TABLE Rutinas ADD COLUMN CreadaPorNombre TEXT NOT NULL DEFAULT '';");
             AsegurarColumnaSqlite(conn, db, "Rutinas", "UltimaModificacionPorId", "ALTER TABLE Rutinas ADD COLUMN UltimaModificacionPorId TEXT NOT NULL DEFAULT '';");

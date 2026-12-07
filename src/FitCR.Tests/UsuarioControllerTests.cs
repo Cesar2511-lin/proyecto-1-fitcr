@@ -239,12 +239,29 @@ public class UsuarioControllerTests
         var miembro = repo.Usuarios[0];
         var ent1 = repo.Entrenadores[0];
         var ent2 = repo.Entrenadores[1];
+
+        // Cambio de entrenador asignado notificando al anterior, al nuevo y al miembro
+        Assert.True(ctrl.AsignarEntrenadorAUsuario(miembro.Id, ent2.Id).Exito);
+        Assert.Equal(ent2.Id, miembro.EntrenadorAsignadoId);
+        Assert.Contains("Cambio de entrenador", ent1.Notificaciones[0].Titulo);
+        Assert.Contains("Nuevo miembro asignado", ent2.Notificaciones[0].Titulo);
+
+        // Solicitud directa a un entrenador especifico
+        var solDirecta = ctrl.SolicitarRutinaPersonalizada(miembro, "Resistencia", 4, 72.0, "Sin impacto en rodilla", ent1.Id);
+        Assert.True(solDirecta.Exito);
+        Assert.Equal(ent1.Id, miembro.EntrenadorSolicitudId);
+        Assert.Contains("Solicitud Directa", ent1.Notificaciones[0].Titulo);
+        Assert.False(ctrl.SolicitarRutinaPersonalizada(miembro, "Fuerza", 4, 75, "", "ENT-NO-EXISTE").Exito);
+
+        // Solicitud global a todos los entrenadores
+        Assert.True(ctrl.AsignarEntrenadorAUsuario(miembro.Id, ent1.Id).Exito);
         var sol = ctrl.SolicitarRutinaPersonalizada(miembro, "Fuerza", 5, 76.5, "Enfoque en pierna y espalda");
         Assert.True(sol.Exito);
+        Assert.Null(miembro.EntrenadorSolicitudId);
         Assert.True(miembro.SolicitudRutinaPendiente);
         Assert.Equal("Fuerza", miembro.ObjetivoFitness);
         Assert.Contains("Solicitud Prioritaria", ent1.Notificaciones[0].Titulo);
-        Assert.Contains("Nueva Solicitud", ent2.Notificaciones[0].Titulo);
+        Assert.Contains("Nueva Solicitud Global", ent2.Notificaciones[0].Titulo);
         Assert.False(ctrl.SolicitarRutinaPersonalizada(miembro, "Fuerza", 0, 76.5).Exito);
     }
 }

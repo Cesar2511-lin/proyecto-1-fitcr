@@ -73,6 +73,7 @@ public class RutinaController
         }
 
         usuario.SolicitudRutinaPendiente = false;
+        usuario.EntrenadorSolicitudId = null;
 
         var accionTexto = esEdicion ? "actualizo" : "creo y asigno";
         usuario.Notificaciones.Insert(0, new Notificacion
