@@ -12,6 +12,9 @@ builder.Services.AddRazorComponents()
 // Persistencia relacional SQLite compartida y controladores de dominio
 builder.Services.AddSingleton<IFitRepository>(_ => FitDataService.Instancia);
 builder.Services.AddSingleton(_ => new ServicioHoraPublica(builder.Configuration["ApiHoraPublica"]));
+builder.Services.AddSingleton<IPasarelaPagos>(_ => new PasarelaPagosLista(
+    builder.Configuration["PasarelaPagos:NombreProveedor"],
+    builder.Configuration.GetValue("PasarelaPagos:ModoPreparado", true)));
 builder.Services.AddScoped<UsuarioController>();
 builder.Services.AddScoped<RutinaController>();
 builder.Services.AddScoped<ClaseController>();

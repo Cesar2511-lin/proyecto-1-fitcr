@@ -75,4 +75,35 @@ public class PagoControllerTests
         ctrl.GenerarAlertasCobroAnticipado(5);
         Assert.Equal("Vencido", repo.Pagos[0].Estado);
     }
+
+    [Fact]
+    public void RegistrarPago_BlindajePorRolEfectivoYConfirmacion()
+    {
+        var (repo, ctrl) = CrearEscenario();
+        var miembro1 = repo.Usuarios[0];
+        var miembro2 = repo.Usuarios[1];
+        var entrenador = new EntrenadorPersonal { Id = "ENT-1", Nombre = "Marcos" };
+        var admin = new Administrador { Id = "ADM-1", Nombre = "Admin" };
+
+        var (_, _, pago) = ctrl.CrearCobroMensualidad(miembro1.Id, "2026-12", 38000m, DateTime.Today.AddDays(3));
+
+        // Entrenador no puede cobrar ni procesar pagos
+        Assert.False(ctrl.RegistrarPagoYGenerarFactura(pago!.Id, "Tarjeta", entrenador, true).Exito);
+
+        // Miembro no puede usar pago de contado (Efectivo) ni pagar cobros de terceros ni omitir advertencias
+        Assert.False(ctrl.RegistrarPagoYGenerarFactura(pago.Id, "Efectivo", miembro1, true).Exito);
+        Assert.False(ctrl.RegistrarPagoYGenerarFactura(pago.Id, "Tarjeta", miembro1, false).Exito);
+        Assert.False(ctrl.RegistrarPagoYGenerarFactura(pago.Id, "Tarjeta", miembro2, true).Exito);
+
+        // Miembro paga su propia mensualidad por pasarela aceptando advertencias
+        var pagoPasarela = ctrl.RegistrarPagoYGenerarFactura(pago.Id, "Tarjeta", miembro1, true);
+        Assert.True(pagoPasarela.Exito);
+        Assert.StartsWith("PAS-", pagoPasarela.Factura!.ReferenciaTransaccion);
+
+        // Administrador si puede registrar pago en Efectivo (de contado) sobre otro cobro
+        var (_, _, pago2) = ctrl.CrearCobroMensualidad(miembro2.Id, "2026-12", 28000m, DateTime.Today.AddDays(4));
+        var pagoEfectivo = ctrl.RegistrarPagoYGenerarFactura(pago2!.Id, "Efectivo", admin, true, "RECIBO-01");
+        Assert.True(pagoEfectivo.Exito);
+        Assert.Contains("RECIBO-01", pagoEfectivo.Factura!.ReferenciaTransaccion);
+    }
 }

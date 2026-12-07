@@ -15,6 +15,7 @@ public class PagoMensualidad
     public string? FechaPago { get; set; }
     public string Estado { get; set; } = "Pendiente"; // Pendiente, Pagado, Vencido
     public string MetodoPago { get; set; } = "Sinpe Movil";
+    public string ReferenciaTransaccion { get; set; } = string.Empty;
     public string? FacturaId { get; set; }
 
     public DateTime FechaVencimientoParsed => DateTime.TryParse(

@@ -14,6 +14,8 @@ public class Factura
     public string NombreCliente { get; set; } = string.Empty;
     public string CedulaCliente { get; set; } = string.Empty;
     public string Concepto { get; set; } = "Mensualidad Gimnasio Fit.CR";
+    public string MetodoPago { get; set; } = "Sinpe Movil";
+    public string ReferenciaTransaccion { get; set; } = string.Empty;
     public decimal Subtotal { get; set; }
     public decimal ImpuestoIva { get; set; }
     public decimal Total { get; set; }

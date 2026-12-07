@@ -472,26 +472,11 @@ public static class FitDatabaseSeeder
 
         try
         {
-            using var cmdInfo = conn.CreateCommand();
-            cmdInfo.CommandText = "PRAGMA table_info(Asistencias);";
-            var columnas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            using (var reader = cmdInfo.ExecuteReader())
-            {
-                while (reader.Read())
-                {
-                    columnas.Add(reader.GetString(1));
-                }
-            }
-
-            if (!columnas.Contains("RutinaNombre"))
-            {
-                db.Database.ExecuteSqlRaw("ALTER TABLE Asistencias ADD COLUMN RutinaNombre TEXT NOT NULL DEFAULT '';");
-            }
-
-            if (!columnas.Contains("DetalleActividades"))
-            {
-                db.Database.ExecuteSqlRaw("ALTER TABLE Asistencias ADD COLUMN DetalleActividades TEXT NOT NULL DEFAULT '';");
-            }
+            AsegurarColumnaSqlite(conn, db, "Asistencias", "RutinaNombre", "ALTER TABLE Asistencias ADD COLUMN RutinaNombre TEXT NOT NULL DEFAULT '';");
+            AsegurarColumnaSqlite(conn, db, "Asistencias", "DetalleActividades", "ALTER TABLE Asistencias ADD COLUMN DetalleActividades TEXT NOT NULL DEFAULT '';");
+            AsegurarColumnaSqlite(conn, db, "PagosMensualidad", "ReferenciaTransaccion", "ALTER TABLE PagosMensualidad ADD COLUMN ReferenciaTransaccion TEXT NOT NULL DEFAULT '';");
+            AsegurarColumnaSqlite(conn, db, "Facturas", "MetodoPago", "ALTER TABLE Facturas ADD COLUMN MetodoPago TEXT NOT NULL DEFAULT 'Sinpe Movil';");
+            AsegurarColumnaSqlite(conn, db, "Facturas", "ReferenciaTransaccion", "ALTER TABLE Facturas ADD COLUMN ReferenciaTransaccion TEXT NOT NULL DEFAULT '';");
         }
         finally
         {
@@ -499,6 +484,30 @@ public static class FitDatabaseSeeder
             {
                 conn.Close();
             }
+        }
+    }
+
+    private static void AsegurarColumnaSqlite(
+        System.Data.Common.DbConnection conn,
+        FitDbContext db,
+        string tabla,
+        string columna,
+        string sqlAlter)
+    {
+        using var cmdInfo = conn.CreateCommand();
+        cmdInfo.CommandText = $"PRAGMA table_info({tabla});";
+        var columnas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var reader = cmdInfo.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                columnas.Add(reader.GetString(1));
+            }
+        }
+
+        if (!columnas.Contains(columna))
+        {
+            db.Database.ExecuteSqlRaw(sqlAlter);
         }
     }
 }

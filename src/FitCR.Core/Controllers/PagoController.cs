@@ -1,11 +1,12 @@
 using System.Globalization;
 using FitCR.Data;
 using FitCR.Models;
+using FitCR.Services;
 
 namespace FitCR.Controllers;
 
 /// <summary>
-/// Controlador administrativo para cobro de mensualidades, alertas de vencimiento (5 dias antes) y facturacion.
+/// Controlador administrativo para cobro de mensualidades, alertas de vencimiento (5 dias antes), pasarela y facturacion.
 /// </summary>
 public class PagoController
 {
@@ -14,13 +15,25 @@ public class PagoController
     private const decimal TasaIva = 0.13m;
 
     private readonly IFitRepository _repositorio;
+    private readonly IPasarelaPagos _pasarela;
 
     /// <summary>
-    /// Inicializa el controlador de pagos y facturacion.
+    /// Inicializa el controlador de pagos, pasarela y facturacion.
     /// </summary>
-    public PagoController(IFitRepository? repositorio = null)
+    public PagoController(IFitRepository? repositorio = null, IPasarelaPagos? pasarela = null)
     {
         _repositorio = repositorio ?? FitDataService.Instancia;
+        _pasarela = pasarela ?? new PasarelaPagosLista();
+    }
+
+    /// <summary>
+    /// Calcula el desglose fiscal oficial (Subtotal e IVA 13%) a partir del monto total de la mensualidad.
+    /// </summary>
+    public static (decimal Subtotal, decimal Iva, decimal Total) CalcularDesgloseIva(decimal montoTotal)
+    {
+        var subtotal = Math.Round(montoTotal / (1m + TasaIva), 2);
+        var iva = montoTotal - subtotal;
+        return (subtotal, iva, montoTotal);
     }
 
     /// <summary>
@@ -138,16 +151,50 @@ public class PagoController
     }
 
     /// <summary>
-    /// Registra el pago de una mensualidad y genera automaticamente su factura correspondiente.
+    /// Valida reglas de seguridad por rol, advertencias previas, autorizacion de pasarela digital o cobro presencial y emite la factura.
     /// </summary>
     public (bool Exito, string Mensaje, Factura? Factura) RegistrarPagoYGenerarFactura(
         string pagoId,
-        string metodoPago = "Sinpe Movil")
+        string metodoPago = "Sinpe Movil",
+        Persona? solicitante = null,
+        bool confirmacionAdvertencias = true,
+        string? referenciaExterna = null)
     {
+        if (solicitante is Entrenador)
+        {
+            return (false, "Acceso denegado: los entrenadores no pueden cobrar ni procesar pagos.", null);
+        }
+
+        if (!confirmacionAdvertencias)
+        {
+            return (false, "Debe revisar el monto, aceptar las advertencias de seguridad y confirmar antes de pagar.", null);
+        }
+
+        var metodoNormalizado = string.IsNullOrWhiteSpace(metodoPago) ? "Efectivo" : metodoPago.Trim();
+        var esEfectivo = string.Equals(metodoNormalizado, "Efectivo", StringComparison.OrdinalIgnoreCase);
+
+        if (solicitante is UsuarioBasico miembroActual)
+        {
+            if (!string.Equals(miembroActual.Estado, "Activo", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, "La cuenta del miembro esta inactiva y no puede ejecutar transacciones en la pasarela.", null);
+            }
+
+            if (esEfectivo)
+            {
+                return (false, "El pago en efectivo (de contado) es gestionado exclusivamente por Administracion tras revisar su pago.", null);
+            }
+        }
+
         var pago = _repositorio.ObtenerPagos().Find(p => p.Id == pagoId);
         if (pago == null)
         {
             return (false, "El registro de mensualidad no existe.", null);
+        }
+
+        if (solicitante is UsuarioBasico solicitanteMiembro && pago.UsuarioId != solicitanteMiembro.Id)
+        {
+            return (false, "Acceso denegado: no puede procesar pagos correspondientes a otro miembro.", null);
         }
 
         if (string.Equals(pago.Estado, "Pagado", StringComparison.OrdinalIgnoreCase))
@@ -156,14 +203,36 @@ public class PagoController
             return (false, "Esta mensualidad ya fue cancelada.", facturaExistente);
         }
 
+        if (pago.Monto <= 0)
+        {
+            return (false, "El monto de la mensualidad es invalido para procesamiento.", null);
+        }
+
         var usuario = _repositorio.ObtenerUsuarios().Find(u => u.Id == pago.UsuarioId);
         if (usuario == null)
         {
             return (false, "No se encontro el usuario asociado al pago.", null);
         }
 
-        var subtotal = Math.Round(pago.Monto / (1m + TasaIva), 2);
-        var iva = pago.Monto - subtotal;
+        string referenciaTransaccion;
+        if (esEfectivo)
+        {
+            referenciaTransaccion = string.IsNullOrWhiteSpace(referenciaExterna)
+                ? $"REC-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString()[..6].ToUpper(CultureInfo.InvariantCulture)}"
+                : $"REC-{referenciaExterna.Trim().ToUpper(CultureInfo.InvariantCulture)}";
+        }
+        else
+        {
+            var aut = _pasarela.SolicitarAutorizacion(pago.Id, usuario.Id, pago.Monto, metodoNormalizado, referenciaExterna);
+            if (!aut.Autorizado)
+            {
+                return (false, aut.Mensaje, null);
+            }
+
+            referenciaTransaccion = aut.ReferenciaTransaccion;
+        }
+
+        var (subtotal, iva, total) = CalcularDesgloseIva(pago.Monto);
         var consecutivo = _repositorio.ObtenerFacturas().Count + 1;
 
         var factura = new Factura
@@ -175,15 +244,18 @@ public class PagoController
             NombreCliente = usuario.NombreCompleto,
             CedulaCliente = usuario.Cedula,
             Concepto = $"Mensualidad Fit.CR - Periodo {pago.PeriodoMes}",
+            MetodoPago = metodoNormalizado,
+            ReferenciaTransaccion = referenciaTransaccion,
             Subtotal = subtotal,
             ImpuestoIva = iva,
-            Total = pago.Monto,
+            Total = total,
             FechaEmision = DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
         };
 
         pago.Estado = "Pagado";
         pago.FechaPago = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        pago.MetodoPago = string.IsNullOrWhiteSpace(metodoPago) ? "Efectivo" : metodoPago.Trim();
+        pago.MetodoPago = metodoNormalizado;
+        pago.ReferenciaTransaccion = referenciaTransaccion;
         pago.FacturaId = factura.Id;
 
         _repositorio.GuardarFactura(factura);
@@ -192,10 +264,10 @@ public class PagoController
         usuario.Notificaciones.Insert(0, new Notificacion
         {
             Titulo = $"Factura Generada: {factura.NumeroFactura}",
-            Mensaje = $"Pago recibido por {factura.Total:N0} CRC ({pago.MetodoPago}) correspondiente al periodo {pago.PeriodoMes}."
+            Mensaje = $"Pago recibido por {factura.Total:N0} CRC ({pago.MetodoPago}, Ref: {referenciaTransaccion}) correspondiente al periodo {pago.PeriodoMes}."
         });
         _repositorio.GuardarUsuario(usuario);
 
-        return (true, $"Pago registrado y factura {factura.NumeroFactura} generada correctamente.", factura);
+        return (true, $"Pago registrado y factura {factura.NumeroFactura} generada correctamente (Ref: {referenciaTransaccion}).", factura);
     }
 }
