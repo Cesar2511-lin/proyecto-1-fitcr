@@ -7,9 +7,12 @@
     @if (Sesion.EstaAutenticado)
     {
         <aside class="fit-sidebar">
-            <div class="fit-brand">
-                <div class="fit-brand-title">Fit.CR v2</div>
-                <div class="fit-brand-sub">Plataforma Web Blazor</div>
+            <div class="fit-brand" style="display:flex; align-items:center; gap:10px;">
+                <img src="/images/fitcr-logo.svg" alt="Fit.CR" style="width:36px; height:36px; flex-shrink:0;" />
+                <div>
+                    <div class="fit-brand-title">Fit.CR v2</div>
+                    <div class="fit-brand-sub">Plataforma Web Blazor</div>
+                </div>
             </div>
             <NavMenu />
             <div class="fit-user-footer">

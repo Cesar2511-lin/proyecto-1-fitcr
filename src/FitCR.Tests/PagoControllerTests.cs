@@ -58,6 +58,9 @@ public class PagoControllerTests
         Assert.NotNull(resultado.Factura);
         Assert.Equal(28000m, resultado.Factura!.Total);
         Assert.Equal(pago.Monto, resultado.Factura.Subtotal + resultado.Factura.ImpuestoIva);
+        Assert.Equal(50, resultado.Factura.ClaveNumericaHacienda.Length);
+        Assert.Equal("06 - SINPE Movil", resultado.Factura.CodigoMedioPagoHacienda);
+        Assert.Equal("9652000000100", resultado.Factura.CodigoCabys);
         Assert.Equal("Pagado", pago.Estado);
         Assert.Single(ctrl.ListarFacturas("USR-2"));
 

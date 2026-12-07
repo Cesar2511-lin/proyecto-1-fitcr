@@ -324,15 +324,22 @@ public static class FitDatabaseSeeder
             {
                 var subtotal = Math.Round(monto / 1.13m, 2);
                 var iva = monto - subtotal;
+                var fechaFac = DateTime.Today.AddDays(-5);
+                var refFac = $"PAS-{fechaFac:yyyyMMdd}-{1001 + i}";
+                pago.ReferenciaTransaccion = refFac;
                 var fac = new Factura
                 {
                     Id = $"FAC-{1001 + i}",
-                    NumeroFactura = $"FITCR-2026-{1001 + i:0000}",
+                    NumeroFactura = $"0010000101{1001 + i:0000000000}",
+                    ClaveNumericaHacienda = Controllers.PagoController.GenerarClaveNumericaHacienda(fechaFac, 1001 + i),
                     PagoId = pagoId,
                     UsuarioId = usrId,
                     NombreCliente = usuario.NombreCompleto,
                     CedulaCliente = usuario.Cedula,
                     Concepto = $"Mensualidad Gimnasio ({pago.PeriodoMes})",
+                    MetodoPago = "Sinpe Movil",
+                    CodigoMedioPagoHacienda = Controllers.PagoController.ObtenerCodigoMedioPagoHacienda("Sinpe Movil"),
+                    ReferenciaTransaccion = refFac,
                     Subtotal = subtotal,
                     ImpuestoIva = iva,
                     Total = monto,
@@ -477,6 +484,15 @@ public static class FitDatabaseSeeder
             AsegurarColumnaSqlite(conn, db, "PagosMensualidad", "ReferenciaTransaccion", "ALTER TABLE PagosMensualidad ADD COLUMN ReferenciaTransaccion TEXT NOT NULL DEFAULT '';");
             AsegurarColumnaSqlite(conn, db, "Facturas", "MetodoPago", "ALTER TABLE Facturas ADD COLUMN MetodoPago TEXT NOT NULL DEFAULT 'Sinpe Movil';");
             AsegurarColumnaSqlite(conn, db, "Facturas", "ReferenciaTransaccion", "ALTER TABLE Facturas ADD COLUMN ReferenciaTransaccion TEXT NOT NULL DEFAULT '';");
+            AsegurarColumnaSqlite(conn, db, "Facturas", "ClaveNumericaHacienda", "ALTER TABLE Facturas ADD COLUMN ClaveNumericaHacienda TEXT NOT NULL DEFAULT '';");
+            AsegurarColumnaSqlite(conn, db, "Facturas", "EmisorNombre", "ALTER TABLE Facturas ADD COLUMN EmisorNombre TEXT NOT NULL DEFAULT 'Fit.CR Centro de Entrenamiento S.A.';");
+            AsegurarColumnaSqlite(conn, db, "Facturas", "EmisorCedulaJuridica", "ALTER TABLE Facturas ADD COLUMN EmisorCedulaJuridica TEXT NOT NULL DEFAULT '3-101-845210';");
+            AsegurarColumnaSqlite(conn, db, "Facturas", "ActividadEconomicaEmisor", "ALTER TABLE Facturas ADD COLUMN ActividadEconomicaEmisor TEXT NOT NULL DEFAULT '931101 - Gestion de instalaciones deportivas y gimnasios';");
+            AsegurarColumnaSqlite(conn, db, "Facturas", "ProveedorSistemasCedula", "ALTER TABLE Facturas ADD COLUMN ProveedorSistemasCedula TEXT NOT NULL DEFAULT '3-101-845210 (FitCR Software v2.0)';");
+            AsegurarColumnaSqlite(conn, db, "Facturas", "CodigoCabys", "ALTER TABLE Facturas ADD COLUMN CodigoCabys TEXT NOT NULL DEFAULT '9652000000100';");
+            AsegurarColumnaSqlite(conn, db, "Facturas", "CondicionVenta", "ALTER TABLE Facturas ADD COLUMN CondicionVenta TEXT NOT NULL DEFAULT '01 - Contado';");
+            AsegurarColumnaSqlite(conn, db, "Facturas", "CodigoMedioPagoHacienda", "ALTER TABLE Facturas ADD COLUMN CodigoMedioPagoHacienda TEXT NOT NULL DEFAULT '06 - SINPE Movil';");
+            AsegurarColumnaSqlite(conn, db, "Facturas", "Moneda", "ALTER TABLE Facturas ADD COLUMN Moneda TEXT NOT NULL DEFAULT 'CRC';");
         }
         finally
         {

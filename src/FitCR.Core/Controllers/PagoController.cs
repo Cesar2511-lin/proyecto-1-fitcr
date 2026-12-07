@@ -27,6 +27,32 @@ public class PagoController
     }
 
     /// <summary>
+    /// Convierte el metodo de pago del sistema al codigo oficial de Hacienda Costa Rica v4.4.
+    /// </summary>
+    public static string ObtenerCodigoMedioPagoHacienda(string metodoPago)
+    {
+        return (metodoPago ?? string.Empty).Trim().ToLower(CultureInfo.InvariantCulture) switch
+        {
+            "efectivo" => "01 - Efectivo",
+            "tarjeta" => "02 - Tarjeta",
+            "transferencia" => "04 - Transferencia / Deposito",
+            "sinpe movil" => "06 - SINPE Movil",
+            _ => "07 - Plataforma Digital"
+        };
+    }
+
+    /// <summary>
+    /// Genera una clave numerica de 50 digitos con formato de comprobante electronico de Costa Rica.
+    /// </summary>
+    public static string GenerarClaveNumericaHacienda(DateTime fecha, int consecutivo)
+    {
+        var secuencia = consecutivo.ToString("D10", CultureInfo.InvariantCulture);
+        var hash = unchecked((uint)HashCode.Combine(fecha.Ticks, consecutivo));
+        var seguridad = (hash % 100000000u).ToString("D8", CultureInfo.InvariantCulture);
+        return $"506{fecha:ddMMyy}0031018452100010000101{secuencia}1{seguridad}";
+    }
+
+    /// <summary>
     /// Calcula el desglose fiscal oficial (Subtotal e IVA 13%) a partir del monto total de la mensualidad.
     /// </summary>
     public static (decimal Subtotal, decimal Iva, decimal Total) CalcularDesgloseIva(decimal montoTotal)
@@ -240,11 +266,17 @@ public class PagoController
 
         var (subtotal, iva, total) = CalcularDesgloseIva(pago.Monto);
         var consecutivo = _repositorio.ObtenerFacturas().Count + 1;
+        var ahora = DateTime.Now;
 
         var factura = new Factura
         {
             Id = $"FAC-{Guid.NewGuid().ToString()[..6].ToUpper(CultureInfo.InvariantCulture)}",
-            NumeroFactura = $"FITCR-{DateTime.Today:yyyyMM}-{consecutivo:0000}",
+            NumeroFactura = $"0010000101{consecutivo:0000000000}",
+            ClaveNumericaHacienda = GenerarClaveNumericaHacienda(ahora, consecutivo),
+            CodigoMedioPagoHacienda = ObtenerCodigoMedioPagoHacienda(metodoNormalizado),
+            CondicionVenta = "01 - Contado",
+            CodigoCabys = "9652000000100",
+            Moneda = "CRC",
             PagoId = pago.Id,
             UsuarioId = usuario.Id,
             NombreCliente = usuario.NombreCompleto,
@@ -255,7 +287,7 @@ public class PagoController
             Subtotal = subtotal,
             ImpuestoIva = iva,
             Total = total,
-            FechaEmision = DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+            FechaEmision = ahora.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
         };
 
         pago.Estado = "Pagado";

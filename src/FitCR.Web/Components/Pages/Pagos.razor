@@ -62,18 +62,82 @@ else
     @if (_facturaActiva != null)
     {
         <div class="card invoice-box">
-            <div class="actions-row" style="justify-content: space-between;">
-                <h2>FACTURA FIT.CR</h2>
-                <strong>@_facturaActiva.NumeroFactura</strong>
+            <div class="actions-row" style="justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #182b49; padding-bottom: 12px; margin-bottom: 12px;">
+                <div class="actions-row" style="align-items: center; gap: 14px;">
+                    <img src="/images/fitcr-logo.svg" alt="Logo Fit.CR" style="width:64px; height:64px;" />
+                    <div>
+                        <h2 style="margin:0; font-size:1.2rem;">@_facturaActiva.EmisorNombre</h2>
+                        <div class="muted">Ced. Juridica: <strong>@_facturaActiva.EmisorCedulaJuridica</strong> | Heredia, Costa Rica</div>
+                        <div class="muted">Act. Economica (CIIU 4): @_facturaActiva.ActividadEconomicaEmisor</div>
+                        <div class="muted">Proveedor de Sistemas: @_facturaActiva.ProveedorSistemasCedula</div>
+                    </div>
+                </div>
+                <div style="text-align: right;">
+                    <span class="badge badge-blue">FACTURA ELECTRONICA</span>
+                    <div style="margin-top:6px;"><strong>Consecutivo:</strong> @_facturaActiva.NumeroFactura</div>
+                    <div class="muted"><strong>Emision:</strong> @_facturaActiva.FechaEmision</div>
+                    <div class="muted"><strong>Moneda:</strong> @_facturaActiva.Moneda</div>
+                </div>
             </div>
-            <p><strong>Fecha Emision:</strong> @_facturaActiva.FechaEmision</p>
-            <p><strong>Cliente:</strong> @_facturaActiva.NombreCliente | <strong>Cedula:</strong> @_facturaActiva.CedulaCliente</p>
-            <p><strong>Metodo de Pago:</strong> @_facturaActiva.MetodoPago | <strong>Referencia:</strong> @(_facturaActiva.ReferenciaTransaccion == string.Empty ? "N/A" : _facturaActiva.ReferenciaTransaccion)</p>
-            <hr />
-            <p><strong>Concepto:</strong> @_facturaActiva.Concepto</p>
-            <p><strong>Subtotal:</strong> @_facturaActiva.Subtotal.ToString("N2") CRC</p>
-            <p><strong>IVA (13%):</strong> @_facturaActiva.ImpuestoIva.ToString("N2") CRC</p>
-            <h3>Total Pagado: @_facturaActiva.Total.ToString("N2") CRC</h3>
+
+            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:8px 12px; margin-bottom:12px; font-size:0.84rem;">
+                <strong>Clave Numerica Hacienda (50 digitos):</strong><br />
+                <span style="font-family: Consolas, monospace; word-break: break-all;">
+                    @(string.IsNullOrWhiteSpace(_facturaActiva.ClaveNumericaHacienda) ? "506-COMPROBANTE-FITCR-PENDIENTE" : _facturaActiva.ClaveNumericaHacienda)
+                </span>
+            </div>
+
+            <div class="grid-2" style="gap:10px; margin-bottom:12px;">
+                <div>
+                    <p style="margin:2px 0;"><strong>Receptor:</strong> @_facturaActiva.NombreCliente</p>
+                    <p style="margin:2px 0;"><strong>Identificacion:</strong> @_facturaActiva.CedulaCliente</p>
+                </div>
+                <div>
+                    <p style="margin:2px 0;"><strong>Condicion de Venta:</strong> @_facturaActiva.CondicionVenta</p>
+                    <p style="margin:2px 0;"><strong>Medio de Pago (v4.4):</strong> @_facturaActiva.CodigoMedioPagoHacienda</p>
+                    <p style="margin:2px 0;"><strong>Referencia:</strong> @(string.IsNullOrWhiteSpace(_facturaActiva.ReferenciaTransaccion) ? "N/A" : _facturaActiva.ReferenciaTransaccion)</p>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>CABYS</th>
+                            <th>Cant.</th>
+                            <th>Unidad</th>
+                            <th>Detalle del Servicio</th>
+                            <th>IVA</th>
+                            <th>Subtotal</th>
+                            <th>Impuesto</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>@_facturaActiva.CodigoCabys</td>
+                            <td>1</td>
+                            <td>Sp</td>
+                            <td>@_facturaActiva.Concepto</td>
+                            <td>13%</td>
+                            <td>@_facturaActiva.Subtotal.ToString("N2")</td>
+                            <td>@_facturaActiva.ImpuestoIva.ToString("N2")</td>
+                            <td><strong>@_facturaActiva.Total.ToString("N2")</strong></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="text-align:right; margin-top:12px;">
+                <p style="margin:2px 0;"><strong>Subtotal Neto:</strong> @_facturaActiva.Subtotal.ToString("N2") @_facturaActiva.Moneda</p>
+                <p style="margin:2px 0;"><strong>Total Impuesto IVA (13%):</strong> @_facturaActiva.ImpuestoIva.ToString("N2") @_facturaActiva.Moneda</p>
+                <h3 style="margin:6px 0 0 0; color:#182b49;">Total Comprobante: @_facturaActiva.Total.ToString("N2") @_facturaActiva.Moneda</h3>
+            </div>
+
+            <p class="muted mt-2" style="font-size:0.8rem; border-top:1px solid #e2e8f0; padding-top:8px;">
+                Autorizado mediante resolucion vigente del Ministerio de Hacienda de Costa Rica (Anexo Tecnico Comprobantes Electronicos v4.4 / TRIBU-CR) — Representacion grafica.
+            </p>
+
             <div class="actions-row no-print mt-2">
                 <button class="btn btn-primary btn-sm" @onclick="ImprimirFactura">Imprimir / Guardar PDF</button>
                 <button class="btn btn-secondary btn-sm" @onclick="() => _facturaActiva = null">Cerrar Factura</button>
