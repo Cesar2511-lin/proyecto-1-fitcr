@@ -125,5 +125,22 @@ public class RutinaControllerTests
         Assert.Contains("Aumentar 2.5 kg", rutina.UltimoSeguimiento);
         Assert.Contains("Seguimiento", usuario.Notificaciones[0].Titulo);
         Assert.Contains("Aumentar 2.5 kg", entCreador.Notificaciones[0].Mensaje);
+
+        // Choque con clase grupal si advierte; choque entre rutinas personales de otros usuarios no bloquea
+        repo.Clases.Add(new ClaseGrupal
+        {
+            Id = "CLS-X",
+            Nombre = "Spinning Tarde",
+            EntrenadorId = "ENT-2",
+            Dia = "Lunes",
+            Hora = "18:00",
+            HoraFin = "19:00",
+            Inscritos = new List<string> { usuario.Id }
+        });
+        rutina.HoraInicio = "18:30";
+        rutina.HoraFin = "19:30";
+        var choques = ctrl.VerificarChoqueConClasesGrupales(usuario, rutina, entCreador.Id);
+        Assert.Single(choques);
+        Assert.Contains("Spinning Tarde", choques[0]);
     }
 }

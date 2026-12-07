@@ -502,6 +502,7 @@ public static class FitDatabaseSeeder
             AsegurarColumnaSqlite(conn, db, "Entrenadores", "ImparteClasesGrupales", "ALTER TABLE Entrenadores ADD COLUMN ImparteClasesGrupales INTEGER NOT NULL DEFAULT 1;");
             AsegurarColumnaSqlite(conn, db, "Entrenadores", "AceptaNuevosMiembros", "ALTER TABLE Entrenadores ADD COLUMN AceptaNuevosMiembros INTEGER NOT NULL DEFAULT 1;");
             AsegurarColumnaSqlite(conn, db, "Entrenadores", "AceptaRutinasPersonalizadas", "ALTER TABLE Entrenadores ADD COLUMN AceptaRutinasPersonalizadas INTEGER NOT NULL DEFAULT 1;");
+            AsegurarColumnaSqlite(conn, db, "Entrenadores", "LimiteClientesParticulares", "ALTER TABLE Entrenadores ADD COLUMN LimiteClientesParticulares INTEGER NOT NULL DEFAULT 10;");
             AsegurarColumnaSqlite(conn, db, "Entrenadores", "HoraEntradaTrabajo", "ALTER TABLE Entrenadores ADD COLUMN HoraEntradaTrabajo TEXT NOT NULL DEFAULT '06:00';");
             AsegurarColumnaSqlite(conn, db, "Entrenadores", "HoraSalidaTrabajo", "ALTER TABLE Entrenadores ADD COLUMN HoraSalidaTrabajo TEXT NOT NULL DEFAULT '21:00';");
             AsegurarColumnaSqlite(conn, db, "Entrenadores", "DiasLaborales", "ALTER TABLE Entrenadores ADD COLUMN DiasLaborales TEXT NOT NULL DEFAULT 'Lunes,Martes,Miercoles,Jueves,Viernes,Sabado';");

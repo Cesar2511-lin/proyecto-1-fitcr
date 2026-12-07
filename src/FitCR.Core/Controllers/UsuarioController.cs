@@ -306,6 +306,14 @@ public class UsuarioController
                 return (false, $"El entrenador {ent.NombreCompleto} no esta aceptando nuevos usuarios en este momento.");
             }
 
+            if (ent is EntrenadorPersonal epLimit &&
+                !epLimit.ClientesAsignadosIds.Contains(usuario.Id) &&
+                epLimit.LimiteClientesParticulares > 0 &&
+                epLimit.ClientesAsignadosIds.Count >= epLimit.LimiteClientesParticulares)
+            {
+                return (false, $"El entrenador {ent.NombreCompleto} alcanzo su limite maximo de clientes particulares ({epLimit.ClientesAsignadosIds.Count}/{epLimit.LimiteClientesParticulares}).");
+            }
+
             nombreNuevo = ent.NombreCompleto;
             if (ent is EntrenadorPersonal ep && !ep.ClientesAsignadosIds.Contains(usuario.Id))
             {
@@ -518,7 +526,7 @@ public class UsuarioController
     }
 
     /// <summary>
-    /// Permite al entrenador definir su disponibilidad para aceptar nuevos usuarios asignados, solicitudes de rutinas y horario laboral.
+    /// Permite al entrenador definir su disponibilidad, limite de clientes particulares y horario laboral.
     /// </summary>
     public (bool Exito, string Mensaje) ActualizarDisponibilidadEntrenador(
         Entrenador entrenador,
@@ -526,11 +534,17 @@ public class UsuarioController
         bool aceptaRutinasPersonalizadas,
         string? horaEntrada = null,
         string? horaSalida = null,
-        string? diasLaborales = null)
+        string? diasLaborales = null,
+        int? limiteClientesParticulares = null)
     {
         if (!string.Equals(entrenador.Estado, "Activo", StringComparison.OrdinalIgnoreCase))
         {
             return (false, "Solo un entrenador activo puede modificar su disponibilidad.");
+        }
+
+        if (limiteClientesParticulares.HasValue && (limiteClientesParticulares.Value < 0 || limiteClientesParticulares.Value > 100))
+        {
+            return (false, "El limite de clientes particulares debe estar entre 0 y 100.");
         }
 
         var entrada = string.IsNullOrWhiteSpace(horaEntrada) ? entrenador.HoraEntradaTrabajo : horaEntrada.Trim();
@@ -546,6 +560,10 @@ public class UsuarioController
         entrenador.AceptaRutinasPersonalizadas = aceptaRutinasPersonalizadas;
         entrenador.HoraEntradaTrabajo = entrada;
         entrenador.HoraSalidaTrabajo = salida;
+        if (limiteClientesParticulares.HasValue)
+        {
+            entrenador.LimiteClientesParticulares = limiteClientesParticulares.Value;
+        }
         if (!string.IsNullOrWhiteSpace(diasLaborales))
         {
             entrenador.DiasLaborales = diasLaborales.Trim();
@@ -553,6 +571,61 @@ public class UsuarioController
 
         _repositorio.GuardarEntrenador(entrenador);
         return (true, $"Disponibilidad y horario actualizados: {entrenador.ObtenerDisponibilidadTexto()}.");
+    }
+
+    /// <summary>
+    /// Permite al entrenador aceptar o rechazar la solicitud de clase/rutina particular de un miembro respetando su limite configurado.
+    /// </summary>
+    public (bool Exito, string Mensaje) ResponderSolicitudParticular(
+        string usuarioId,
+        Entrenador entrenador,
+        bool aceptar,
+        string? motivoRechazo = null)
+    {
+        var usuario = _repositorio.ObtenerUsuarios().Find(u => u.Id == usuarioId);
+        if (usuario == null)
+        {
+            return (false, "Usuario no encontrado.");
+        }
+
+        if (aceptar)
+        {
+            if (!entrenador.AceptaRutinasPersonalizadas)
+            {
+                return (false, "Actualmente tienes desactivada la recepcion de rutinas personalizadas.");
+            }
+
+            if (entrenador is EntrenadorPersonal ep &&
+                !ep.ClientesAsignadosIds.Contains(usuario.Id) &&
+                ep.LimiteClientesParticulares > 0 &&
+                ep.ClientesAsignadosIds.Count >= ep.LimiteClientesParticulares)
+            {
+                return (false, $"Has alcanzado tu limite maximo de clientes particulares ({ep.ClientesAsignadosIds.Count}/{ep.LimiteClientesParticulares}). Aumenta tu limite o rechaza la solicitud.");
+            }
+
+            usuario.Notificaciones.Insert(0, new Notificacion
+            {
+                Titulo = $"Solicitud Aceptada por {entrenador.NombreCompleto}",
+                Mensaje = $"{entrenador.NombreCompleto} acepto tu solicitud de rutina/clase particular ({usuario.ObjetivoFitness}, horario {usuario.HorarioPreferidoEntreno})."
+            });
+            _repositorio.GuardarUsuario(usuario);
+            return (true, $"Solicitud de {usuario.NombreCompleto} aceptada. Ahora puedes crear o asignar su rutina.");
+        }
+
+        usuario.SolicitudRutinaPendiente = false;
+        usuario.EntrenadorSolicitudId = null;
+        var motivo = string.IsNullOrWhiteSpace(motivoRechazo)
+            ? "Sin cupo o disponibilidad horaria."
+            : motivoRechazo.Trim();
+
+        usuario.Notificaciones.Insert(0, new Notificacion
+        {
+            Titulo = $"Solicitud Rechazada por {entrenador.NombreCompleto}",
+            Mensaje = $"{entrenador.NombreCompleto} no pudo tomar tu solicitud particular. Motivo: {motivo}"
+        });
+        _repositorio.GuardarUsuario(usuario);
+
+        return (true, $"Solicitud de {usuario.NombreCompleto} rechazada y notificada al usuario.");
     }
 
     /// <summary>

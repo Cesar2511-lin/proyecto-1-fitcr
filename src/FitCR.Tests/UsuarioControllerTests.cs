@@ -264,13 +264,26 @@ public class UsuarioControllerTests
         Assert.Contains("Nueva Solicitud Global", ent2.Notificaciones[0].Titulo);
         Assert.False(ctrl.SolicitarRutinaPersonalizada(miembro, "Fuerza", 0, 76.5).Exito);
 
-        // Disponibilidad del entrenador y horario laboral: si cierra cupo o rutinas, bloquea nuevas asignaciones y solicitudes directas
+        // Disponibilidad del entrenador, limite particular y horario laboral
         Assert.False(ctrl.ActualizarDisponibilidadEntrenador(ent2, true, true, "18:00", "08:00").Exito);
-        Assert.True(ctrl.ActualizarDisponibilidadEntrenador(ent2, false, false, "07:00", "15:00", "Lunes,Martes,Miercoles").Exito);
+        Assert.True(ctrl.ActualizarDisponibilidadEntrenador(ent2, false, false, "07:00", "15:00", "Lunes,Martes,Miercoles", 3).Exito);
         Assert.True(ent2.TrabajaEnHorario("Martes", "08:00", "09:00"));
         Assert.False(ent2.TrabajaEnHorario("Domingo", "08:00", "09:00"));
         Assert.False(ctrl.AsignarEntrenadorAUsuario(miembro.Id, ent2.Id).Exito);
         Assert.False(ctrl.SolicitarRutinaPersonalizada(miembro, "Fuerza", 4, 75.0, "Prueba", ent2.Id).Exito);
         Assert.Contains("Sin cupo", ent2.ObtenerDisponibilidadTexto());
+
+        // Limite de clientes particulares y aceptar/rechazar solicitud particular
+        var entLimitado = (EntrenadorPersonal)ent1;
+        entLimitado.ClientesAsignadosIds.AddRange(new[] { "U-A", "U-B" });
+        entLimitado.LimiteClientesParticulares = 2;
+        var otroCliente = repo.Usuarios[1];
+        Assert.False(ctrl.ResponderSolicitudParticular(otroCliente.Id, entLimitado, true).Exito);
+
+        entLimitado.LimiteClientesParticulares = 5;
+        Assert.True(ctrl.ResponderSolicitudParticular(otroCliente.Id, entLimitado, true).Exito);
+        Assert.Contains("Solicitud Aceptada", otroCliente.Notificaciones[0].Titulo);
+        Assert.True(ctrl.ResponderSolicitudParticular(otroCliente.Id, entLimitado, false, "Agenda llena en ese horario").Exito);
+        Assert.Contains("Solicitud Rechazada", otroCliente.Notificaciones[0].Titulo);
     }
 }

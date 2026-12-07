@@ -49,9 +49,10 @@ else if (Sesion.UsuarioAutenticado is UsuarioBasico miembro)
                     <option value="">-- Sin entrenador asignado (Entrenamiento en Sala) --</option>
                     @foreach (var entOpt in entrenadoresActivos)
                     {
-                        var bloqueadoNuevo = !entOpt.AceptaNuevosMiembros && entOpt.Id != miembro.EntrenadorAsignadoId;
+                        var lleno = entOpt is EntrenadorPersonal ep && ep.LimiteClientesParticulares > 0 && ep.ClientesAsignadosIds.Count >= ep.LimiteClientesParticulares;
+                        var bloqueadoNuevo = (!entOpt.AceptaNuevosMiembros || lleno) && entOpt.Id != miembro.EntrenadorAsignadoId;
                         <option value="@entOpt.Id" disabled="@bloqueadoNuevo">
-                            @entOpt.NombreCompleto (@entOpt.Rol) — @(entOpt.AceptaNuevosMiembros ? "Acepta nuevos" : "Sin cupo nuevo")
+                            @entOpt.NombreCompleto (@entOpt.Rol) — @(bloqueadoNuevo ? "Sin cupo disponible" : $"Disponible (Lim: {entOpt.LimiteClientesParticulares})")
                         </option>
                     }
                 </select>
@@ -174,6 +175,7 @@ else
             <div class="form-grid mt-2" style="padding-top:10px; border-top:1px solid #e2e8f0;">
                 <label class="actions-row"><input type="checkbox" @bind="entActualEstado.AceptaNuevosMiembros" /> Acepto nuevos usuarios</label>
                 <label class="actions-row"><input type="checkbox" @bind="entActualEstado.AceptaRutinasPersonalizadas" /> Acepto rutinas personalizadas</label>
+                <div class="form-field"><label>Limite Particulares</label><input type="number" min="0" max="100" @bind="entActualEstado.LimiteClientesParticulares" style="width:90px" /></div>
                 <div class="form-field"><label>Entrada</label><input @bind="entActualEstado.HoraEntradaTrabajo" style="width:90px" /></div>
                 <div class="form-field"><label>Salida</label><input @bind="entActualEstado.HoraSalidaTrabajo" style="width:90px" /></div>
                 <div class="form-field"><label>Dias</label><input @bind="entActualEstado.DiasLaborales" /></div>
@@ -521,7 +523,8 @@ else
             ent.AceptaRutinasPersonalizadas,
             ent.HoraEntradaTrabajo,
             ent.HoraSalidaTrabajo,
-            ent.DiasLaborales);
+            ent.DiasLaborales,
+            ent.LimiteClientesParticulares);
         Sesion.RefrescarDatos();
     }
 

@@ -137,8 +137,11 @@ else if (Sesion.EsEntrenador || Sesion.EsAdministrador)
         @if (solicitudesPendientes.Count > 0)
         {
             <div class="card" style="border-left: 5px solid #f59e0b;">
-                <h3>Solicitudes de Rutina Personalizada (@solicitudesPendientes.Count) — Visibles para Todos los Entrenadores</h3>
-                <div class="table-wrap">
+                <div class="actions-row" style="justify-content: space-between;">
+                    <h3 style="margin:0;">Solicitudes de Clases / Rutinas Particulares (@solicitudesPendientes.Count) — Visibles para Todos</h3>
+                    <input placeholder="Motivo si rechaza (opcional)" @bind="_motivoRechazoSolicitud" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; width:240px;" />
+                </div>
+                <div class="table-wrap mt-2">
                     <table>
                         <thead><tr><th>Miembro</th><th>Destino</th><th>Objetivo</th><th>Meta</th><th>Entrenador Asignado</th><th>Comentarios</th><th>Accion</th></tr></thead>
                         <tbody>
@@ -166,7 +169,17 @@ else if (Sesion.EsEntrenador || Sesion.EsAdministrador)
                                     <td>@sol.FrecuenciaSemanalObjetivo d/sem | @sol.PesoObjetivoKg.ToString("F1") kg<br /><span class="muted">Horario: @sol.HorarioPreferidoEntreno</span></td>
                                     <td>@nombreAsig</td>
                                     <td>@(string.IsNullOrWhiteSpace(sol.NotaObjetivoCliente) ? "Sin comentarios" : sol.NotaObjetivoCliente)</td>
-                                    <td><button class="btn btn-success btn-sm" @onclick="() => AtenderSolicitud(sol.Id)">Atender y Crear Rutina</button></td>
+                                    <td class="actions-row">
+                                        @if (Sesion.UsuarioAutenticado is Entrenador entActual)
+                                        {
+                                            <button class="btn btn-success btn-sm" @onclick="() => AceptarYAtenderSolicitud(sol.Id, entActual)">Aceptar</button>
+                                            <button class="btn btn-danger btn-sm" @onclick="() => RechazarSolicitud(sol.Id, entActual)">Rechazar</button>
+                                        }
+                                        else
+                                        {
+                                            <button class="btn btn-success btn-sm" @onclick="() => AtenderSolicitud(sol.Id)">Atender</button>
+                                        }
+                                    </td>
                                 </tr>
                             }
                         </tbody>
@@ -293,6 +306,23 @@ else if (Sesion.EsEntrenador || Sesion.EsAdministrador)
                         <div class="form-field"><label>Hora Inicio (HH:mm)</label><input @bind="_horaInicioRutina" /></div>
                         <div class="form-field"><label>Hora Fin (HH:mm)</label><input @bind="_horaFinRutina" /></div>
                     </div>
+
+                    @{
+                        var borradorRutina = new Rutina { DiaSemana = _nuevoDia, HoraInicio = _horaInicioRutina, HoraFin = _horaFinRutina };
+                        var choquesGrupales = RutinaCtrl.VerificarChoqueConClasesGrupales(miembro, borradorRutina, Sesion.UsuarioAutenticado?.Id);
+                    }
+                    @if (choquesGrupales.Count > 0)
+                    {
+                        <div class="alert alert-error mt-2">
+                            <strong>Advertencia de Choque con Clases Grupales:</strong>
+                            <ul style="margin:4px 0 0 18px;">
+                                @foreach (var ch in choquesGrupales)
+                                {
+                                    <li>@ch</li>
+                                }
+                            </ul>
+                        </div>
+                    }
 
                     <div class="actions-row mt-2">
                         <button class="btn btn-primary" @onclick="GenerarVariantePorObjetivo">Generar Base Automatica</button>
@@ -513,6 +543,7 @@ else if (Sesion.MiembroActivo != null)
     private DateTime _fechaRealConsulta = DateTime.Today;
     private string? _ultimoMiembroId;
     private string _notaSeguimiento = string.Empty;
+    private string _motivoRechazoSolicitud = string.Empty;
 
     private bool _mostrarSolicitudMiembro;
     private string _modoEnvioSolicitud = "Global";
@@ -599,6 +630,24 @@ else if (Sesion.MiembroActivo != null)
         SincronizarMiembroActivo();
         _exito = true;
         _mensaje = $"Solicitud cargada para {Sesion.MiembroActivo?.NombreCompleto}. Puedes generar la rutina segun su objetivo '{_nuevoObjetivo}'.";
+    }
+
+    private void AceptarYAtenderSolicitud(string usuarioId, Entrenador ent)
+    {
+        (_exito, _mensaje) = UsuarioCtrl.ResponderSolicitudParticular(usuarioId, ent, true);
+        if (_exito)
+        {
+            Sesion.SeleccionarMiembro(usuarioId);
+            SincronizarMiembroActivo();
+        }
+        Sesion.RefrescarDatos();
+    }
+
+    private void RechazarSolicitud(string usuarioId, Entrenador ent)
+    {
+        (_exito, _mensaje) = UsuarioCtrl.ResponderSolicitudParticular(usuarioId, ent, false, _motivoRechazoSolicitud);
+        _motivoRechazoSolicitud = string.Empty;
+        Sesion.RefrescarDatos();
     }
 
     private void EnviarSolicitudDesdeRutinas()

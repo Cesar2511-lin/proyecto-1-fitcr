@@ -227,8 +227,9 @@ else if (Sesion.UsuarioAutenticado is EntrenadorPersonal entPersonal)
         <p>@entPersonal.ObtenerDescripcionRol() | Especialidad: <strong>@entPersonal.Especialidad</strong> | Tarifa: <strong>@entPersonal.TarifaHora.ToString("N0") CRC/h</strong></p>
         <p class="muted">Como Entrenador Personal puedes adaptar metricas objetivo por cliente y variar sus rutinas segun sus metas en la pestaña Monitoreo y Rutinas.</p>
         <div class="form-grid mt-2" style="padding-top:10px; border-top:1px solid #e2e8f0;">
-            <label class="actions-row"><input type="checkbox" @bind="entPersonal.AceptaNuevosMiembros" /> Acepto nuevos usuarios</label>
+            <label class="actions-row"><input type="checkbox" @bind="entPersonal.AceptaNuevosMiembros" /> Acepto nuevos usuarios (@entPersonal.ClientesAsignadosIds.Count/@entPersonal.LimiteClientesParticulares)</label>
             <label class="actions-row"><input type="checkbox" @bind="entPersonal.AceptaRutinasPersonalizadas" /> Acepto rutinas personalizadas</label>
+            <div class="form-field"><label>Limite Particulares</label><input type="number" min="0" max="100" @bind="entPersonal.LimiteClientesParticulares" /></div>
             <div class="form-field"><label>Entrada (HH:mm)</label><input @bind="entPersonal.HoraEntradaTrabajo" /></div>
             <div class="form-field"><label>Salida (HH:mm)</label><input @bind="entPersonal.HoraSalidaTrabajo" /></div>
             <div class="form-field"><label>Dias Laborales</label><input @bind="entPersonal.DiasLaborales" /></div>
@@ -275,6 +276,7 @@ else if (Sesion.UsuarioAutenticado is EntrenadorGimnasio entGimnasio)
         <div class="form-grid mt-2" style="padding-top:10px; border-top:1px solid #e2e8f0;">
             <label class="actions-row"><input type="checkbox" @bind="entGimnasio.AceptaNuevosMiembros" /> Acepto nuevos usuarios</label>
             <label class="actions-row"><input type="checkbox" @bind="entGimnasio.AceptaRutinasPersonalizadas" /> Acepto rutinas personalizadas</label>
+            <div class="form-field"><label>Limite Particulares</label><input type="number" min="0" max="100" @bind="entGimnasio.LimiteClientesParticulares" /></div>
             <div class="form-field"><label>Entrada (HH:mm)</label><input @bind="entGimnasio.HoraEntradaTrabajo" /></div>
             <div class="form-field"><label>Salida (HH:mm)</label><input @bind="entGimnasio.HoraSalidaTrabajo" /></div>
             <div class="form-field"><label>Dias Laborales</label><input @bind="entGimnasio.DiasLaborales" /></div>
@@ -543,7 +545,8 @@ else if (Sesion.EsAdministrador)
             ent.AceptaRutinasPersonalizadas,
             ent.HoraEntradaTrabajo,
             ent.HoraSalidaTrabajo,
-            ent.DiasLaborales);
+            ent.DiasLaborales,
+            ent.LimiteClientesParticulares);
         _mensajePanel = msg;
         Sesion.RefrescarDatos();
     }

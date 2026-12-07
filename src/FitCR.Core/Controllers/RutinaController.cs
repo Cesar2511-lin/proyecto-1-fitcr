@@ -21,6 +21,25 @@ public class RutinaController
     }
 
     /// <summary>
+    /// Verifica si el horario de una rutina personalizada choca con clases grupales del usuario o del entrenador.
+    /// No restringe choques entre rutinas personalizadas de distintos usuarios.
+    /// </summary>
+    public List<string> VerificarChoqueConClasesGrupales(UsuarioBasico usuario, Rutina rutina, string? entrenadorId = null)
+    {
+        var advertencias = new List<string>();
+        var dia = string.IsNullOrWhiteSpace(rutina.DiaSemana) ? "Lunes" : rutina.DiaSemana.Trim();
+        foreach (var c in _repositorio.ObtenerClasesGrupales().Where(cl =>
+            string.Equals(cl.Dia, dia, StringComparison.OrdinalIgnoreCase) &&
+            (cl.Inscritos.Contains(usuario.Id) || (!string.IsNullOrWhiteSpace(entrenadorId) && cl.EntrenadorId == entrenadorId)) &&
+            Entrenador.HorariosSeSolapan(rutina.HoraInicio, rutina.HoraFin, cl.Hora, cl.HoraFin)))
+        {
+            advertencias.Add($"Choque con clase grupal: '{c.Nombre}' el {c.Dia} ({c.RangoHorario}).");
+        }
+
+        return advertencias;
+    }
+
+    /// <summary>
     /// Valida los ejercicios, registra quien creo y modifico la rutina y notifica a todos los involucrados.
     /// </summary>
     public (bool EsValido, string Mensaje) AgregarOActualizarRutina(

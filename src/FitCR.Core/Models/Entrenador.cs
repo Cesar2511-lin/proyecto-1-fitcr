@@ -10,16 +10,17 @@ public abstract class Entrenador : Persona
     public string Especialidad { get; set; } = string.Empty;
     public bool AceptaNuevosMiembros { get; set; } = true;
     public bool AceptaRutinasPersonalizadas { get; set; } = true;
+    public int LimiteClientesParticulares { get; set; } = 10;
     public string HoraEntradaTrabajo { get; set; } = "06:00";
     public string HoraSalidaTrabajo { get; set; } = "21:00";
     public string DiasLaborales { get; set; } = "Lunes,Martes,Miercoles,Jueves,Viernes,Sabado";
     public List<string> Certificaciones { get; set; } = new();
     public List<Notificacion> Notificaciones { get; set; } = new();
 
-    /// <summary>Describe si el entrenador acepta actualmente nuevos clientes asignados y solicitudes de rutinas.</summary>
+    /// <summary>Describe si el entrenador acepta actualmente nuevos clientes asignados, su limite y horario.</summary>
     public string ObtenerDisponibilidadTexto()
     {
-        var estadoClientes = AceptaNuevosMiembros ? "Acepta nuevos usuarios" : "Sin cupo para nuevos usuarios";
+        var estadoClientes = AceptaNuevosMiembros ? $"Acepta nuevos (Lim: {LimiteClientesParticulares})" : "Sin cupo para nuevos usuarios";
         var estadoRutinas = AceptaRutinasPersonalizadas ? "Acepta rutinas personalizadas" : "No recibe rutinas personalizadas";
         return $"{estadoClientes} | {estadoRutinas} | Turno: {HoraEntradaTrabajo}-{HoraSalidaTrabajo}";
     }
