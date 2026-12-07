@@ -33,11 +33,11 @@ else
     <div class="card no-print">
         <div class="actions-row" style="justify-content: space-between;">
             <div>
-                <h2 style="margin-bottom:4px;">@(Sesion.EsAdministrador ? "Control Administrativo de Pagos, Revision y Facturacion" : "Mis Pagos, Pasarela Digital y Facturas")</h2>
+                <h2 style="margin-bottom:4px;">@(Sesion.EsAdministrador ? "Control Administrativo de Pagos, Revision y Facturacion" : "Mis Pagos en Linea, Terminos y Facturas")</h2>
                 <span class="muted">
                     @(Sesion.EsAdministrador
                         ? "Administracion revisa y registra cobros de contado (Efectivo) o comprobantes verificados, envia alertas >= 5 dias antes y emite facturas."
-                        : "Aqui puedes pagar tus mensualidades en linea mediante metodos digitales preparados para pasarela de pagos. Los pagos de contado (Efectivo) son gestionados unicamente por Administracion en recepcion.")
+                        : "Seleccione su deuda pendiente, elija el metodo digital, lea y acepte las Politicas para Pago en Linea de Fit.CR antes de formalizar. Los pagos en efectivo se gestionan unicamente en recepcion.")
                 </span>
             </div>
             <div class="actions-row">
@@ -58,82 +58,6 @@ else
             <div class="alert @(_exito ? "alert-success" : "alert-error") mt-2">@_mensaje</div>
         }
     </div>
-
-    @if (_pagoEnCheckout != null)
-    {
-        var miembroCobro = usuarios.Find(u => u.Id == _pagoEnCheckout.UsuarioId);
-        var (subtotal, iva, total) = PagoController.CalcularDesgloseIva(_pagoEnCheckout.Monto);
-        <div class="card no-print" style="border: 2px solid #2563eb; background: #f8fafc;">
-            <div class="actions-row" style="justify-content: space-between;">
-                <h3 style="margin:0;">@(Sesion.EsAdministrador ? "Revision y Confirmacion Administrativa de Cobro" : "Pasarela de Pagos Fit.CR — Blindaje Previo al Cobro")</h3>
-                <span class="badge badge-blue">@Pasarela.NombreProveedor</span>
-            </div>
-
-            <p class="mt-2">
-                <strong>Miembro:</strong> @(miembroCobro?.NombreCompleto ?? _pagoEnCheckout.UsuarioId) |
-                <strong>Periodo:</strong> @_pagoEnCheckout.PeriodoMes |
-                <strong>Vencimiento:</strong> @_pagoEnCheckout.FechaVencimiento |
-                <strong>Estado actual:</strong> @_pagoEnCheckout.Estado
-            </p>
-            <p>
-                <strong>Subtotal:</strong> @subtotal.ToString("N2") CRC |
-                <strong>IVA (13%):</strong> @iva.ToString("N2") CRC |
-                <strong>Total a Procesar:</strong> @total.ToString("N2") CRC
-            </p>
-
-            @if (_pagoEnCheckout.Estado == "Vencido" || _pagoEnCheckout.DiasParaVencimiento <= 5)
-            {
-                <div class="alert alert-error mt-2">
-                    <strong>Atencion de Vencimiento:</strong> Esta mensualidad esta marcada como <strong>@_pagoEnCheckout.Estado</strong> (vencimiento: @_pagoEnCheckout.FechaVencimiento).
-                </div>
-            }
-
-            <div class="alert alert-info mt-2">
-                <strong>Advertencias y Blindaje de Seguridad antes de Pagar:</strong>
-                <ul style="margin:6px 0 0 18px;">
-                    <li><strong>Pasarela Desacoplada (Sin almacenamiento de tarjetas):</strong> Fit.CR esta listo para conectar su proveedor externo (<code>IPasarelaPagos</code>) sin solicitar ni guardar numeros de tarjeta ni codigos CVV.</li>
-                    <li><strong>Control de Pagos de Contado:</strong> Los pagos en efectivo unicamente pueden ser revisados y aprobados por Administracion en recepcion.</li>
-                    <li><strong>Bloqueo de Doble Cobro:</strong> Al confirmar se emitira factura con referencia unica, bloqueando pagos duplicados sobre el mismo periodo.</li>
-                </ul>
-            </div>
-
-            <div class="form-grid mt-2">
-                <div class="form-field">
-                    <label>Metodo de Pago Permitido</label>
-                    <select @bind="_metodoPago">
-                        @if (Sesion.EsAdministrador)
-                        {
-                            <option value="Efectivo">Efectivo (Contado - Recepcion)</option>
-                            <option value="Sinpe Movil">Sinpe Movil (Comprobante Verificado)</option>
-                            <option value="Tarjeta">Tarjeta (Datafono / Pasarela)</option>
-                            <option value="Transferencia">Transferencia Bancaria</option>
-                        }
-                        else
-                        {
-                            <option value="Tarjeta">Tarjeta (Pasarela Digital)</option>
-                            <option value="Sinpe Movil">Sinpe Movil (Pasarela / Comprobante)</option>
-                        }
-                    </select>
-                </div>
-                <div class="form-field">
-                    <label>@(Sesion.EsAdministrador ? "Numero de Recibo / Comprobante (opcional)" : "Referencia SINPE o Solicitud Externa (opcional)")</label>
-                    <input @bind="_referenciaExterna" placeholder="Ej. COMP-849201" />
-                </div>
-            </div>
-
-            <label class="actions-row mt-2">
-                <input type="checkbox" @bind="_aceptoAdvertencias" />
-                <span>He leido las advertencias, verifico el monto total (@total.ToString("N2") CRC) y autorizo procesar este pago.</span>
-            </label>
-
-            <div class="actions-row mt-2">
-                <button class="btn btn-success" disabled="@(!_aceptoAdvertencias)" @onclick="ConfirmarPagoCheckout">
-                    @(Sesion.EsAdministrador ? "Confirmar Cobro Revisado y Facturar" : "Confirmar Pago en Pasarela y Facturar")
-                </button>
-                <button class="btn btn-secondary" @onclick="CancelarCheckout">Cancelar</button>
-            </div>
-        </div>
-    }
 
     @if (_facturaActiva != null)
     {
@@ -157,9 +81,159 @@ else
         </div>
     }
 
+    @if (Sesion.EsMiembro)
+    {
+        var pendientes = PagoCtrl.ListarPagos(Sesion.UsuarioAutenticado?.Id)
+            .Where(p => !string.Equals(p.Estado, "Pagado", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var deudaActiva = _pagoEnCheckout ?? pendientes.FirstOrDefault();
+
+        <div class="card no-print">
+            <h3 style="margin-bottom:8px;">1. Forma de Pago (Metodos Digitales - @Pasarela.NombreProveedor)</h3>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+                <label class="actions-row" style="cursor:pointer;">
+                    <input type="radio" name="formaPagoMiembro" checked="@(_metodoPago == "Tarjeta")" @onchange='() => SeleccionarMetodoMiembro("Tarjeta")' />
+                    <span><strong>Tarjeta de Credito o Debito</strong> (Conexion segura mediante pasarela bancaria externa — sin guardar tarjetas ni CVV en Fit.CR)</span>
+                </label>
+                <label class="actions-row" style="cursor:pointer;">
+                    <input type="radio" name="formaPagoMiembro" checked="@(_metodoPago == "Transferencia")" @onchange='() => SeleccionarMetodoMiembro("Transferencia")' />
+                    <span><strong>Transferencia Bancaria o SINPE Movil</strong> (Si ya realizo el deposito, reporte su numero de comprobante)</span>
+                </label>
+            </div>
+
+            @if (_metodoPago == "Transferencia")
+            {
+                <div class="form-field mt-2" style="max-width:420px;">
+                    <label>Numero de Comprobante Bancario / SINPE Movil *</label>
+                    <input @bind="_referenciaExterna" placeholder="Ej. SINPE-904512 o TRANSF-4410" />
+                </div>
+            }
+
+            <hr style="margin:14px 0; border:none; border-top:1px solid #e2e8f0;" />
+
+            <h3>2. Deudas Pendientes de Cancelar (@pendientes.Count)</h3>
+            @if (pendientes.Count == 0)
+            {
+                <div class="alert alert-success">No tiene mensualidades pendientes ni vencidas en este momento.</div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Sel.</th><th>Concepto</th><th>Documento</th><th>Vencimiento</th><th>Estado</th><th>Moneda</th><th>Monto</th></tr></thead>
+                        <tbody>
+                            @foreach (var p in pendientes)
+                            {
+                                var seleccionada = deudaActiva?.Id == p.Id;
+                                <tr style="@(seleccionada ? "background:#eff6ff; font-weight:600;" : "")">
+                                    <td>
+                                        <input type="radio" name="deudaSeleccionada" checked="@seleccionada" @onchange="() => AbrirCheckout(p)" />
+                                    </td>
+                                    <td>Mensualidad Fit.CR — Periodo @p.PeriodoMes</td>
+                                    <td>@p.Id</td>
+                                    <td>@p.FechaVencimiento (@p.DiasParaVencimiento d)</td>
+                                    <td><span class="badge @(p.Estado == "Vencido" ? "badge-red" : "badge-amber")">@p.Estado</span></td>
+                                    <td>CRC</td>
+                                    <td>@p.Monto.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                @if (deudaActiva != null)
+                {
+                    var (subtotal, iva, total) = PagoController.CalcularDesgloseIva(deudaActiva.Monto);
+                    <table style="max-width:460px; margin-top:10px;">
+                        <thead><tr><th>Resumen de Pago</th><th>Total</th><th>Por Cancelar</th></tr></thead>
+                        <tbody>
+                            <tr>
+                                <td>Subtotal + IVA (13%: @iva.ToString("N2"))</td>
+                                <td>@subtotal.ToString("N2") CRC</td>
+                                <td><strong>@total.ToString("N2") CRC</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    @if (deudaActiva.Estado == "Vencido" || deudaActiva.DiasParaVencimiento <= 5)
+                    {
+                        <div class="alert alert-error mt-2">
+                            <strong>Aviso de Vencimiento:</strong> La mensualidad <strong>@deudaActiva.Id</strong> esta en estado <strong>@deudaActiva.Estado</strong> (vencimiento: @deudaActiva.FechaVencimiento).
+                        </div>
+                    }
+
+                    <h3 class="mt-3">3. Terminos y Condiciones</h3>
+                    <div style="max-height:230px; overflow-y:auto; border:1px solid #cbd5e1; border-radius:6px; padding:14px; background:#ffffff;">
+                        <h4 style="margin-top:0; color:#182b49; text-align:center;">@PoliticasPago.Titulo</h4>
+                        <p>@PoliticasPago.Introduccion</p>
+                        @foreach (var clausula in PoliticasPago.Clausulas)
+                        {
+                            <p style="margin-bottom:8px;">@clausula</p>
+                        }
+                    </div>
+
+                    <p class="mt-2" style="font-weight:600; color:#1e293b;">@PoliticasPago.AvisoFormalizacion</p>
+
+                    <label class="actions-row mt-2" style="cursor:pointer;">
+                        <input type="checkbox" @bind="_aceptoAdvertencias" />
+                        <span><strong>He leido y acepto los Terminos y Condiciones para formalizar el pago (@total.ToString("N2") CRC).</strong></span>
+                    </label>
+
+                    <div class="actions-row mt-2">
+                        <button class="btn btn-success" disabled="@(!_aceptoAdvertencias)" @onclick="() => ConfirmarPagoMiembro(deudaActiva.Id)">
+                            Formalizar Pago
+                        </button>
+                    </div>
+                }
+            }
+        </div>
+    }
+
+    @if (Sesion.EsAdministrador && _pagoEnCheckout != null)
+    {
+        var miembroCobro = usuarios.Find(u => u.Id == _pagoEnCheckout.UsuarioId);
+        var (subtotal, iva, total) = PagoController.CalcularDesgloseIva(_pagoEnCheckout.Monto);
+        <div class="card no-print" style="border: 2px solid #2563eb; background: #f8fafc;">
+            <div class="actions-row" style="justify-content: space-between;">
+                <h3 style="margin:0;">Revision y Confirmacion Administrativa de Cobro</h3>
+                <span class="badge badge-blue">@_pagoEnCheckout.Id</span>
+            </div>
+            <p class="mt-2">
+                <strong>Miembro:</strong> @(miembroCobro?.NombreCompleto ?? _pagoEnCheckout.UsuarioId) |
+                <strong>Periodo:</strong> @_pagoEnCheckout.PeriodoMes |
+                <strong>Subtotal:</strong> @subtotal.ToString("N2") CRC |
+                <strong>IVA (13%):</strong> @iva.ToString("N2") CRC |
+                <strong>Total:</strong> @total.ToString("N2") CRC
+            </p>
+            <div class="form-grid mt-2">
+                <div class="form-field">
+                    <label>Metodo Validado en Recepcion</label>
+                    <select @bind="_metodoPago">
+                        <option value="Efectivo">Efectivo (Contado - Recepcion)</option>
+                        <option value="Sinpe Movil">Sinpe Movil (Comprobante Verificado)</option>
+                        <option value="Tarjeta">Tarjeta (Datafono)</option>
+                        <option value="Transferencia">Transferencia Bancaria</option>
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label>Numero de Recibo / Comprobante (opcional)</label>
+                    <input @bind="_referenciaExterna" placeholder="Ej. REC-2026-015" />
+                </div>
+            </div>
+            <label class="actions-row mt-2">
+                <input type="checkbox" @bind="_aceptoAdvertencias" />
+                <span>Confirmo que el pago por @total.ToString("N2") CRC fue revisado y recibido correctamente.</span>
+            </label>
+            <div class="actions-row mt-2">
+                <button class="btn btn-success" disabled="@(!_aceptoAdvertencias)" @onclick="ConfirmarPagoAdmin">Confirmar Cobro Revisado y Facturar</button>
+                <button class="btn btn-secondary" @onclick="CancelarCheckout">Cancelar</button>
+            </div>
+        </div>
+    }
+
     <div class="grid-2 no-print">
         <div class="card">
-            <h3>Mensualidades (@listaPagos.Count)</h3>
+            <h3>@(Sesion.EsAdministrador ? $"Mensualidades ({listaPagos.Count})" : $"Historial Completo de Mensualidades y Facturas ({listaPagos.Count})")</h3>
             <div class="table-wrap">
                 <table>
                     <thead><tr><th>Miembro</th><th>Periodo</th><th>Monto</th><th>Vencimiento</th><th>Estado</th><th>Accion</th></tr></thead>
@@ -182,13 +256,13 @@ else
                                     {
                                         <button class="btn btn-success btn-sm" @onclick="() => AbrirCheckout(p)">Revisar y Cobrar</button>
                                     }
-                                    else if (p.Estado != "Pagado" && Sesion.EsMiembro)
-                                    {
-                                        <button class="btn btn-success btn-sm" @onclick="() => AbrirCheckout(p)">Pagar en Pasarela</button>
-                                    }
                                     else if (p.FacturaId != null)
                                     {
                                         <button class="btn btn-primary btn-sm" @onclick="() => VerFactura(p.FacturaId)">Ver Factura</button>
+                                    }
+                                    else
+                                    {
+                                        <span class="muted">Pendiente arriba</span>
                                     }
                                 </td>
                             </tr>
@@ -220,13 +294,13 @@ else
         else
         {
             <div class="card">
-                <h3>Estado de Conexion con Pasarela de Pagos</h3>
-                <p><strong>Proveedor configurado:</strong> @Pasarela.NombreProveedor</p>
-                <p class="muted">La plataforma separa la logica bancaria detras del contrato <code>IPasarelaPagos</code>. Al conectar credenciales productivas (Tilopay, BAC o Stripe), el miembro podra pagar sin cambios en facturacion ni base de datos.</p>
+                <h3>Seguridad y Conexion Bancaria Fit.CR</h3>
+                <p><strong>Conector activo:</strong> @Pasarela.NombreProveedor</p>
+                <p class="muted">El sistema esta arquitectonicamente preparado mediante <code>IPasarelaPagos</code> para enlazar una pasarela bancaria externa al presionar <strong>Formalizar Pago</strong>.</p>
                 <ul class="mt-2">
-                    <li>Los pagos en efectivo (<strong>de contado</strong>) solo los valida y registra Administracion.</li>
-                    <li>Solo el titular de la cuenta activa puede iniciar pagos de sus propias mensualidades.</li>
-                    <li>El Subtotal e IVA (13%) se calculan en el controlador al emitir la factura.</li>
+                    <li>Los pagos en efectivo (<strong>de contado</strong>) son gestionados unicamente por Administracion en recepcion.</li>
+                    <li>El miembro solo puede cancelar sus propias mensualidades estando en estado <strong>Activo</strong>.</li>
+                    <li>Toda factura calcula Subtotal e IVA (13%) del lado del servidor y guarda referencia unica de transaccion.</li>
                 </ul>
             </div>
         }
@@ -272,10 +346,19 @@ else
         Sesion.RefrescarDatos();
     }
 
+    private void SeleccionarMetodoMiembro(string metodo)
+    {
+        _metodoPago = metodo;
+        if (metodo == "Tarjeta")
+        {
+            _referenciaExterna = string.Empty;
+        }
+    }
+
     private void AbrirCheckout(PagoMensualidad pago)
     {
         _pagoEnCheckout = pago;
-        _metodoPago = Sesion.EsAdministrador ? "Efectivo" : "Tarjeta";
+        _metodoPago = Sesion.EsAdministrador ? "Efectivo" : _metodoPago;
         _referenciaExterna = string.Empty;
         _aceptoAdvertencias = false;
         _mensaje = string.Empty;
@@ -288,11 +371,21 @@ else
         _referenciaExterna = string.Empty;
     }
 
-    private void ConfirmarPagoCheckout()
+    private void ConfirmarPagoMiembro(string pagoId)
+    {
+        ProcesarPago(pagoId);
+    }
+
+    private void ConfirmarPagoAdmin()
     {
         if (_pagoEnCheckout == null) return;
+        ProcesarPago(_pagoEnCheckout.Id);
+    }
+
+    private void ProcesarPago(string pagoId)
+    {
         (_exito, _mensaje, _facturaActiva) = PagoCtrl.RegistrarPagoYGenerarFactura(
-            _pagoEnCheckout.Id,
+            pagoId,
             _metodoPago,
             Sesion.UsuarioAutenticado,
             _aceptoAdvertencias,

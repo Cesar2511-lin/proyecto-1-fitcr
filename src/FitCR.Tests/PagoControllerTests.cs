@@ -90,10 +90,12 @@ public class PagoControllerTests
         // Entrenador no puede cobrar ni procesar pagos
         Assert.False(ctrl.RegistrarPagoYGenerarFactura(pago!.Id, "Tarjeta", entrenador, true).Exito);
 
-        // Miembro no puede usar pago de contado (Efectivo) ni pagar cobros de terceros ni omitir advertencias
+        // Miembro no puede usar pago de contado (Efectivo), ni pagar cobros de terceros, ni omitir advertencias ni enviar transferencia sin comprobante
         Assert.False(ctrl.RegistrarPagoYGenerarFactura(pago.Id, "Efectivo", miembro1, true).Exito);
         Assert.False(ctrl.RegistrarPagoYGenerarFactura(pago.Id, "Tarjeta", miembro1, false).Exito);
         Assert.False(ctrl.RegistrarPagoYGenerarFactura(pago.Id, "Tarjeta", miembro2, true).Exito);
+        Assert.False(ctrl.RegistrarPagoYGenerarFactura(pago.Id, "Transferencia", miembro1, true, "").Exito);
+        Assert.Equal(11, FitCR.Services.PoliticasPago.Clausulas.Count);
 
         // Miembro paga su propia mensualidad por pasarela aceptando advertencias
         var pagoPasarela = ctrl.RegistrarPagoYGenerarFactura(pago.Id, "Tarjeta", miembro1, true);

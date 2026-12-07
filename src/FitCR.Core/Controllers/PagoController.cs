@@ -184,6 +184,12 @@ public class PagoController
             {
                 return (false, "El pago en efectivo (de contado) es gestionado exclusivamente por Administracion tras revisar su pago.", null);
             }
+
+            if (!string.Equals(metodoNormalizado, "Tarjeta", StringComparison.OrdinalIgnoreCase) &&
+                (string.IsNullOrWhiteSpace(referenciaExterna) || referenciaExterna.Trim().Length < 4))
+            {
+                return (false, "Para reportar transferencia o SINPE Movil debe ingresar un numero de comprobante valido (minimo 4 caracteres).", null);
+            }
         }
 
         var pago = _repositorio.ObtenerPagos().Find(p => p.Id == pagoId);
