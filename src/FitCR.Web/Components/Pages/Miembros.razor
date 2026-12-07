@@ -61,9 +61,14 @@ else
 {
     <div class="card">
         <div class="actions-row" style="justify-content: space-between;">
-            <h2>@(Sesion.EsAdministrador ? "Mantenimiento Completo de Usuarios" : "Monitoreo, Adaptacion de Metricas y Mediciones")</h2>
+            <h2>@(Sesion.EsAdministrador ? "Mantenimiento Completo de Usuarios y Entrenadores" : "Monitoreo, Adaptacion de Metricas y Mediciones")</h2>
             <div class="actions-row">
-                <input placeholder="Buscar por nombre, cedula o correo..." @bind="_filtro" @bind:event="oninput" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; width:260px;" />
+                @if (Sesion.EsAdministrador)
+                {
+                    <button class="btn @(!_adminModoEntrenadores ? "btn-primary" : "btn-secondary") btn-sm" @onclick="() => _adminModoEntrenadores = false">Miembros</button>
+                    <button class="btn @(_adminModoEntrenadores ? "btn-primary" : "btn-secondary") btn-sm" @onclick="() => _adminModoEntrenadores = true">Entrenadores</button>
+                }
+                <input placeholder="Buscar por nombre, cedula o correo..." @bind="_filtro" @bind:event="oninput" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; width:240px;" />
                 @if (Sesion.EsEntrenador)
                 {
                     <label><input type="checkbox" @bind="_soloAsignados" /> Solo mi ambito</label>
@@ -76,6 +81,65 @@ else
         }
     </div>
 
+    @if (Sesion.EsAdministrador && _adminModoEntrenadores)
+    {
+        <div class="grid-2">
+            <div class="card">
+                <h3>Entrenadores Registrados</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Nombre</th><th>Cedula</th><th>Tipo</th><th>Detalle</th><th>Estado</th><th>Accion</th></tr></thead>
+                        <tbody>
+                            @foreach (var ent in UsuarioCtrl.ListarEntrenadores())
+                            {
+                                <tr>
+                                    <td>@ent.NombreCompleto</td>
+                                    <td>@ent.Cedula</td>
+                                    <td>@ent.Rol</td>
+                                    <td>@ent.ObtenerResumenOperativo()</td>
+                                    <td><span class="badge @(ent.Estado == "Activo" ? "badge-green" : "badge-red")">@ent.Estado</span></td>
+                                    <td class="actions-row">
+                                        <button class="btn btn-warning btn-sm" @onclick="() => ResetearClaveEntrenador(ent.Id)">Reset Clave</button>
+                                        <button class="btn @(ent.Estado == "Activo" ? "btn-danger" : "btn-success") btn-sm" @onclick="() => AlternarEstadoEntrenador(ent)">
+                                            @(ent.Estado == "Activo" ? "Desactivar" : "Activar")
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card">
+                <h3>Registrar Nuevo Entrenador</h3>
+                <div class="form-grid">
+                    <div class="form-field"><label>Nombre</label><input @bind="_entNombre" /></div>
+                    <div class="form-field"><label>Apellidos</label><input @bind="_entApellidos" /></div>
+                    <div class="form-field"><label>Cedula</label><input @bind="_entCedula" /></div>
+                    <div class="form-field"><label>Correo</label><input @bind="_entCorreo" /></div>
+                    <div class="form-field"><label>Especialidad</label><input @bind="_entEspecialidad" /></div>
+                    <div class="form-field">
+                        <label>Tipo de Entrenador</label>
+                        <select @bind="_entTipo">
+                            <option value="EntrenadorPersonal">Entrenador Personal</option>
+                            <option value="EntrenadorGimnasio">Entrenador de Gimnasio</option>
+                        </select>
+                    </div>
+                    @if (_entTipo == "EntrenadorPersonal")
+                    {
+                        <div class="form-field"><label>Tarifa/Hora (CRC)</label><input type="number" step="500" @bind="_entTarifa" /></div>
+                    }
+                    else
+                    {
+                        <div class="form-field"><label>Turno</label><input @bind="_entTurno" /></div>
+                    }
+                </div>
+                <button class="btn btn-success mt-2" @onclick="CrearEntrenadorAdmin">Guardar Entrenador (Clave temporal al primer inicio)</button>
+            </div>
+        </div>
+    }
+    else
+    {
     <div class="grid-2">
         <div class="card">
             <h3>Listado de Miembros</h3>
@@ -199,9 +263,19 @@ else
             }
         </div>
     </div>
+    }
 }
 
 @code {
+    private bool _adminModoEntrenadores;
+    private string _entNombre = string.Empty;
+    private string _entApellidos = string.Empty;
+    private string _entCedula = string.Empty;
+    private string _entCorreo = string.Empty;
+    private string _entEspecialidad = "Acondicionamiento General";
+    private string _entTipo = "EntrenadorPersonal";
+    private decimal _entTarifa = 18000m;
+    private string _entTurno = "Matutino (05:00 - 13:00)";
     private string _filtro = string.Empty;
     private bool _soloAsignados = true;
     private string _mensaje = string.Empty;
@@ -372,6 +446,46 @@ else
         _mensaje = _exito ? "Usuario eliminado de la base de datos." : "No se pudo eliminar el usuario.";
         LimpiarEdicionAdmin();
         Sesion.SeleccionarMiembro(null);
+    }
+
+    private void ResetearClaveEntrenador(string entrenadorId)
+    {
+        (_exito, _mensaje) = UsuarioCtrl.ResetearContrasenaPorAdmin(entrenadorId, _claveTemporalReset);
+        Sesion.RefrescarDatos();
+    }
+
+    private void AlternarEstadoEntrenador(Entrenador ent)
+    {
+        var nuevo = ent.Estado == "Activo" ? "Inactivo" : "Activo";
+        (_exito, _mensaje) = UsuarioCtrl.CambiarEstadoEntrenador(ent.Id, nuevo);
+        Sesion.RefrescarDatos();
+    }
+
+    private void CrearEntrenadorAdmin()
+    {
+        Entrenador nuevo = _entTipo == "EntrenadorPersonal"
+            ? new EntrenadorPersonal { TarifaHora = _entTarifa }
+            : new EntrenadorGimnasio { Turno = _entTurno };
+
+        nuevo.Nombre = _entNombre.Trim();
+        nuevo.Apellidos = _entApellidos.Trim();
+        nuevo.Cedula = _entCedula.Trim();
+        nuevo.Correo = _entCorreo.Trim();
+        nuevo.Especialidad = _entEspecialidad.Trim();
+        nuevo.Contrasena = _claveTemporalReset;
+        nuevo.RequiereCambioContrasena = true;
+        nuevo.Estado = "Activo";
+
+        (_exito, _mensaje) = UsuarioCtrl.GuardarEntrenador(nuevo);
+        if (_exito)
+        {
+            _mensaje += $" Clave temporal: '{_claveTemporalReset}' (cambio obligatorio al primer inicio).";
+            _entNombre = string.Empty;
+            _entApellidos = string.Empty;
+            _entCedula = string.Empty;
+            _entCorreo = string.Empty;
+        }
+        Sesion.RefrescarDatos();
     }
 
     private void GuardarEvaluacionEntrenador()

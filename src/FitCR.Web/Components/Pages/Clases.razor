@@ -87,6 +87,10 @@ else
                                 <button class="btn @(esSeleccionada ? "btn-success" : "btn-primary") btn-sm" @onclick="() => _clasePreview = c">
                                     @(esSeleccionada ? "En Vista" : "Ver Rutina y Horario")
                                 </button>
+                                @if (puedeCrear)
+                                {
+                                    <button class="btn btn-warning btn-sm" @onclick="() => CargarClaseParaEditar(c)">Editar</button>
+                                }
                             </td>
                         </tr>
                     }
@@ -97,7 +101,13 @@ else
         @if (puedeCrear)
         {
             <div class="card">
-                <h3>Programar Nueva Clase Grupal</h3>
+                <div class="actions-row" style="justify-content: space-between;">
+                    <h3>@(_claseEditandoId == null ? "Programar Nueva Clase Grupal" : $"Editando Clase: {_nombreClase}")</h3>
+                    @if (_claseEditandoId != null)
+                    {
+                        <button class="btn btn-secondary btn-sm" @onclick="CancelarEdicionClase">Cancelar Edicion</button>
+                    }
+                </div>
                 <div class="form-field"><label>Modalidad</label><input @bind="_nombreClase" /></div>
                 <div class="form-grid">
                     <div class="form-field">
@@ -132,6 +142,7 @@ else
 
 @code {
     private ClaseGrupal? _clasePreview;
+    private string? _claseEditandoId;
     private string _mensaje = string.Empty;
     private bool _exito;
 
@@ -142,6 +153,24 @@ else
     private string _rutinaClase = "10 min movilidad articular | 40 min coreografia cardiovascular continua | 10 min estiramiento y vuelta a la calma.";
     private int _cupoMaximo = 20;
     private string _entrenadorClaseId = "ENT-1001";
+
+    private void CargarClaseParaEditar(ClaseGrupal c)
+    {
+        _claseEditandoId = c.Id;
+        _nombreClase = c.Nombre;
+        _diaClase = c.Dia;
+        _horaClase = c.Hora;
+        _horaFinClase = c.HoraFin;
+        _rutinaClase = c.RutinaDescripcion;
+        _cupoMaximo = c.CupoMaximo;
+        _entrenadorClaseId = c.EntrenadorId;
+    }
+
+    private void CancelarEdicionClase()
+    {
+        _claseEditandoId = null;
+        _nombreClase = "Zumba Energetica";
+    }
 
     private void Inscribir(string claseId)
     {
@@ -163,6 +192,7 @@ else
     {
         var clase = new ClaseGrupal
         {
+            Id = _claseEditandoId ?? string.Empty,
             Nombre = _nombreClase.Trim(),
             Dia = _diaClase,
             Hora = _horaClase.Trim(),
@@ -174,6 +204,7 @@ else
         (_exito, _mensaje) = ClaseCtrl.GuardarClase(clase, Sesion.UsuarioAutenticado);
         if (_exito)
         {
+            _claseEditandoId = null;
             _clasePreview = clase;
         }
         Sesion.RefrescarDatos();

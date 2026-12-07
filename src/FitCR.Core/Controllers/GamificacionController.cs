@@ -24,7 +24,7 @@ public class GamificacionController
         var cambio = false;
         var hoyTexto = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-        // 1. Insignia de Bienvenida
+        // Bienvenida
         if (!usuario.Insignias.Exists(i => i.Id == "INS-01"))
         {
             usuario.Insignias.Add(new Insignia
@@ -38,7 +38,7 @@ public class GamificacionController
             cambio = true;
         }
 
-        // 2. Insignia de Racha de Hierro (>= 5 asistencias)
+        // Racha de Hierro (>= 5 asistencias)
         if (usuario.HistorialAsistencias.Count >= 5 && !usuario.Insignias.Exists(i => i.Id == "INS-02"))
         {
             usuario.Insignias.Add(new Insignia
@@ -58,7 +58,7 @@ public class GamificacionController
             cambio = true;
         }
 
-        // 3. Insignia de Meta de Grasa Corporal (PBI 1.3.1)
+        // Meta de Grasa Corporal (PBI 1.3.1)
         if (usuario.HistorialMediciones.Count > 0 &&
             usuario.PorcentajeGrasaActual > 0 &&
             usuario.PorcentajeGrasaActual <= usuario.GrasaObjetivoPct &&
@@ -80,7 +80,7 @@ public class GamificacionController
             cambio = true;
         }
 
-        // 4. Insignia de Meta de Masa Muscular (PBI 1.3.1)
+        // Meta de Masa Muscular (PBI 1.3.1)
         if (usuario.HistorialMediciones.Count > 0 &&
             usuario.PorcentajeMusculoActual >= usuario.MusculoObjetivoPct &&
             !usuario.Insignias.Exists(i => i.Id == "INS-04"))
@@ -101,7 +101,7 @@ public class GamificacionController
             cambio = true;
         }
 
-        // 5. Regla de descanso al acumular 5 visitas durante una misma semana (PBI 1.4.1)
+        // Regla de descanso al acumular 5 visitas durante una misma semana (PBI 1.4.1)
         if (usuario.VisitasSemanaActual() >= 5 &&
             !usuario.Notificaciones.Exists(n => n.Titulo.Contains("Descansa esta semana", StringComparison.OrdinalIgnoreCase)))
         {
@@ -113,7 +113,7 @@ public class GamificacionController
             cambio = true;
         }
 
-        // 6. Insignia de Inactividad (Shame Badge): Mas de 7 dias inactivo reales
+        // Insignia de Inactividad: mas de 7 dias reales sin entrenar
         var diasInactivo = usuario.DiasDesdeUltimoEntrenamiento();
         var tieneFantasma = usuario.Insignias.Exists(i => i.Id == "INS-SHAME-01");
 

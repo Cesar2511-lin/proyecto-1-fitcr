@@ -54,6 +54,7 @@ else
                                 <button class="btn @(esSeleccionada ? "btn-success" : "btn-primary") btn-sm" @onclick="() => SeleccionarRutina(r)">@(esSeleccionada ? "Activa" : "Ver")</button>
                                 @if (Sesion.EsEntrenador || Sesion.EsAdministrador)
                                 {
+                                    <button class="btn btn-warning btn-sm" @onclick="() => CargarRutinaParaEditar(r)">Editar</button>
                                     <button class="btn btn-danger btn-sm" @onclick="() => EliminarRutina(r.Id)">Quitar</button>
                                 }
                             </td>
@@ -105,7 +106,13 @@ else
     @if (Sesion.EsEntrenador || Sesion.EsAdministrador)
     {
         <div class="card">
-            <h3>Variar o Crear Rutina segun Resultados Deseados (Patron Strategy)</h3>
+            <div class="actions-row" style="justify-content: space-between;">
+                <h3>@(_rutinaEditandoId == null ? "Crear o Variar Rutina segun Objetivo (Patron Strategy)" : $"Editando Rutina: {_nuevoNombreRutina}")</h3>
+                @if (_rutinaEditandoId != null)
+                {
+                    <button class="btn btn-secondary btn-sm" @onclick="CancelarEdicionRutina">Cancelar Edicion</button>
+                }
+            </div>
             <div class="form-grid">
                 <div class="form-field">
                     <label>Resultado / Objetivo de la Persona</label>
@@ -181,6 +188,7 @@ else
     private string _nuevoObjetivo = "Hipertrofia";
     private string _nuevoDia = "Lunes";
     private string _nuevoNombreRutina = "Rutina Personalizada";
+    private string? _rutinaEditandoId;
     private DateTime _fechaVencimiento = DateTime.Today.AddDays(30);
     private List<Ejercicio> _ejerciciosBorrador = new();
 
@@ -256,12 +264,40 @@ else
         _ejNombre = string.Empty;
     }
 
+    private void CargarRutinaParaEditar(Rutina r)
+    {
+        _rutinaEditandoId = r.Id;
+        _nuevoObjetivo = r.Objetivo;
+        _nuevoDia = r.DiaSemana;
+        _nuevoNombreRutina = r.Nombre;
+        _fechaVencimiento = r.FechaVencimientoParsed;
+        _ejerciciosBorrador = r.Ejercicios.Select(e => new Ejercicio
+        {
+            Id = e.Id,
+            Nombre = e.Nombre,
+            Series = e.Series,
+            Repeticiones = e.Repeticiones,
+            PesoKg = e.PesoKg,
+            DescansoSeg = e.DescansoSeg,
+            CaloriasEstimadas = e.CaloriasEstimadas
+        }).ToList();
+        _exito = true;
+        _mensaje = $"Rutina '{r.Nombre}' cargada para edicion. Modifique los ejercicios y guarde los cambios.";
+    }
+
+    private void CancelarEdicionRutina()
+    {
+        _rutinaEditandoId = null;
+        _ejerciciosBorrador = new List<Ejercicio>();
+        _nuevoNombreRutina = "Rutina Personalizada";
+    }
+
     private void GuardarNuevaRutina()
     {
         if (Sesion.MiembroActivo == null) return;
         var rutina = new Rutina
         {
-            Id = $"RUT-{Guid.NewGuid().ToString()[..6].ToUpper(CultureInfo.InvariantCulture)}",
+            Id = _rutinaEditandoId ?? $"RUT-{Guid.NewGuid().ToString()[..6].ToUpper(CultureInfo.InvariantCulture)}",
             Nombre = _nuevoNombreRutina.Trim(),
             DiaSemana = _nuevoDia,
             Objetivo = _nuevoObjetivo,
@@ -272,6 +308,7 @@ else
         (_exito, _mensaje) = RutinaCtrl.AgregarOActualizarRutina(Sesion.MiembroActivo, rutina);
         if (_exito)
         {
+            _rutinaEditandoId = null;
             _ejerciciosBorrador = new List<Ejercicio>();
             Sesion.RefrescarDatos();
         }

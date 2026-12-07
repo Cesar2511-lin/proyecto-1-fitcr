@@ -222,5 +222,18 @@ public class UsuarioControllerTests
         Assert.False(ctrl.ResetearContrasenaPorAdmin("USR-1", "123").Exito);
         Assert.False(ctrl.MarcarNotificacionLeida(repo.Usuarios[0], "INEXISTENTE").Exito);
         Assert.False(ctrl.EliminarNotificacion(repo.Usuarios[0], "INEXISTENTE").Exito);
+
+        var nuevoEnt = new EntrenadorGimnasio
+        {
+            Nombre = "Laura",
+            Apellidos = "Salas",
+            Cedula = "1-2222-3333",
+            Correo = "laura.salas@fitcr.com",
+            Turno = "Vespertino"
+        };
+        Assert.True(ctrl.GuardarEntrenador(nuevoEnt).EsValido);
+        Assert.False(ctrl.GuardarEntrenador(new EntrenadorPersonal()).EsValido);
+        Assert.True(ctrl.CambiarEstadoEntrenador(nuevoEnt.Id, "Inactivo").Exito);
+        Assert.False(ctrl.CambiarEstadoEntrenador("NO-EXISTE", "Activo").Exito);
     }
 }

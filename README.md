@@ -1,67 +1,146 @@
-# Fit.CR v2 - Plataforma Web de Gimnasio
+# Fit.CR - Plataforma Integral de Gimnasio (v2)
 
-Sistema web integral de gestion de acondicionamiento fisico, control de rutinas adaptativas, administracion de aforos en clases colectivas, gamificacion, control de mensualidades y facturacion desarrollado en **C# (.NET 8.0 / Blazor Server)** con persistencia relacional en **SQLite (Entity Framework Core)** para el curso **Tecnicas de Programacion** de la **Universidad Politecnica Internacional (UPI)**.
+Sistema de informacion web para gestion de acondicionamiento fisico, control de rutinas adaptativas, administracion de aforos en clases colectivas, gamificacion con incentivos, seguimiento antropometrico, control de mensualidades y facturacion desarrollado para el curso **Tecnicas de Programacion** de la **Universidad Politecnica Internacional**.
 
 ---
 
 ## Ficha Tecnica del Proyecto
 
-* **Institucion:** Universidad Politecnica Internacional (UPI) - Sede Heredia
+* **Institucion:** Universidad Politecnica Internacional (UPI)
+* **Facultad y Sede:** Facultad de Ingenieria y Tecnologias de Informacion - Campus Heredia
+* **Carrera:** Bachillerato en Ingenieria Informatica
 * **Curso:** Tecnicas de Programacion
 * **Estudiante:** Julio Cesar Garcia Serrano
-* **Docente:** Prof. Luis Felipe Mora Umana
+* **Docente:** Prof. Luis Felipe Mora Umaña
 * **Repositorio Oficial:** https://github.com/Cesar2511-lin/proyecto-1-fitcr.git
-* **Tablero Jira (Iteracion 2):** https://edu-team-ygfq61ur.atlassian.net/jira/software/projects/FIT/boards/2
+* **Tablero Jira Oficial (Iteracion 2):** https://edu-team-ygfq61ur.atlassian.net/jira/software/projects/FIT/boards/2
 
 ---
 
-## Arquitectura y Buenas Practicas (v2)
+## Arquitectura de Software y Buenas Practicas
 
-La solucion `src/FitCR.sln` separa limpiamente las responsabilidades en tres proyectos:
+El sistema evoluciono de Windows Forms hacia una aplicacion web sobre el lenguaje **C# y la plataforma .NET 8.0 (Blazor Server)**, manteniendo la organizacion por capas y patrones de diseno:
 
-1. **`FitCR.Core` (Logica de Negocio, Modelos y Persistencia Relacional):**
-   * **Modelos (`Models/`):** Entidades independientes (`Persona`, `UsuarioBasico`, `Entrenador`, `EntrenadorPersonal`, `EntrenadorGimnasio`, `Administrador`, `Rutina`, `Ejercicio`, `Medicion`, `Asistencia`, `Insignia`, `Notificacion`, `ClaseGrupal`, `InscripcionClase`, `PagoMensualidad`, `Factura`), sin clases anidadas.
-   * **Patrones de Diseno (`Strategies/` y `Data/`):** Patron **Strategy + Factory** (`IEstrategiaRutina`, `FabricaEstrategiasRutina`) para variar rutinas segun objetivo (*Hipertrofia*, *PerdidaGrasa*, *Fuerza*, *Resistencia*, *Adaptacion*) y patron **Repository** (`IFitRepository`, `FitEfRepository`).
-   * **Base de Datos Relacional (`FitDbContext` + EF Core SQLite):** Sustituye los archivos anteriores por `fitcr.db`, autogenerada con `FitDatabaseSeeder` (40 miembros con sus 5 rutinas, 5 entrenadores, 1 administrador, 7 clases grupales, mediciones, pagos y facturas).
-   * **Controladores (`Controllers/`):** `UsuarioController`, `RutinaController`, `ClaseController`, `GamificacionController`, `DashboardController`, `PagoController`.
+1. **Patron Arquitectonico Modelo-Vista-Controlador (MVC) en Solucion Modular (`src/FitCR.sln`):**
+   * **Modelos (`FitCR.Core/Models`):** Entidades de dominio independientes (una clase por archivo, sin clases anidadas): `Persona`, `UsuarioBasico`, `Entrenador`, `EntrenadorPersonal`, `EntrenadorGimnasio`, `Administrador`, `Rutina`, `Ejercicio`, `Medicion`, `ClaseGrupal`, `InscripcionClase`, `Insignia`, `Notificacion`, `Asistencia`, `PagoMensualidad`, `Factura`, `MetricasDashboard`, `MetricasGlobalesGimnasio` y `TopUsuarioReporte`.
+   * **Estrategias (`FitCR.Core/Strategies`):** Patron de diseno **Strategy + Factory** (`IEstrategiaRutina`, `FabricaEstrategiasRutina`) para variar automaticamente rutinas segun el objetivo fisico del miembro (*Hipertrofia*, *PerdidaGrasa*, *Fuerza*, *Resistencia*, *Adaptacion*).
+   * **Controladores (`FitCR.Core/Controllers`):** Orquestacion de logica de negocio, validaciones de integridad y reglas de calculo (`UsuarioController`, `RutinaController`, `ClaseController`, `GamificacionController`, `DashboardController`, `PagoController`).
+   * **Vistas Web Blazor (`FitCR.Web/Components/Pages`):** Interfaz web interactiva sustituyendo Windows Forms (`Home.razor`, `Miembros.razor`, `Rutinas.razor`, `Clases.razor`, `Historial.razor`, `Pagos.razor`, `Gamificacion.razor`, `Notificaciones.razor`).
+   * **Pruebas Automatizadas (`FitCR.Tests`):** Suite **xUnit + Coverlet** sobre controladores, reglas de negocio, estrategias y repositorio relacional.
 
-2. **`FitCR.Web` (Capa View en Blazor Server .NET 8):**
-   * Reemplaza Windows Forms por entorno web interactivo en Blazor (`/`, `/miembros`, `/rutinas`, `/clases`, `/pagos`, `/gamificacion`, `/notificaciones`).
-   * Incluye control RBAC diferenciado entre Administrador, Entrenador Personal (1 a 1, metas y rutinas adaptativas), Entrenador de Gimnasio (turno y clases grupales) y Miembro.
-   * Exige contraseña y confirmacion al registrar o al iniciar sesion por primera vez tras un reseteo administrativo.
-   * Gestiona mensualidades, alertas automaticas con al menos 5 dias de anticipacion, facturacion imprimible, reset de contraseñas y activacion/desactivacion de usuarios.
+2. **Programacion Orientada a Objetos (POO):**
+   * Jerarquia con clase base abstracta `Persona` y especializacion de roles mediante herencia y polimorfismo real en `Entrenador` (`ObtenerDescripcionRol`, `PuedeProgramarClasesGrupales`, `PuedePersonalizarMetasCliente`, `ObtenerResumenOperativo`).
+   * Encapsulamiento riguroso de colecciones y metricas de salud (`DiasDesdeUltimoEntrenamiento` inicia en 0 dias para miembros nuevos, `CalcularVolumenRealLevantadoKg` inicia en 0 kg hasta registrar sesiones reales).
 
-3. **`FitCR.Tests` (Pruebas Unitarias y Cobertura xUnit + Coverlet):**
-   * 24 pruebas unitarias y de integracion ejecutadas sobre los controladores, estrategias y repositorio EF Core SQLite.
-   * **Cobertura global verificada en `FitCR.Core`: 86.77%** (todas las clases de controladores entre 87% y 100%).
-   * **Calidad estatica:** `SonarAnalyzer.CSharp` habilitado en toda la solucion con **0 advertencias y 0 errores**.
+3. **Patron de Persistencia Repository (`IFitRepository`) sobre Base de Datos Relacional:**
+   * En esta segunda iteracion todos los archivos planos (`datos_iniciales.json`) fueron sustituidos por una base de datos relacional **SQLite gestionada con Entity Framework Core 8** (`FitDbContext` y `FitEfRepository`).
+   * Al iniciar por primera vez, `FitDatabaseSeeder` genera `fitcr.db` con **40 miembros base** (cada uno con 5 rutinas diferenciadas por grupo muscular, asistencias, mediciones y pagos mensuales), **5 entrenadores**, **1 administrador** y **7 clases grupales**.
+
+4. **Analisis Estatico de Codigo:**
+   * Integracion de `SonarAnalyzer.CSharp` en todos los proyectos (`FitCR.Core`, `FitCR.Web`, `FitCR.Tests`) compilando con **0 advertencias y 0 errores**.
 
 ---
 
-## Guia de Ejecucion Rapida
+## Control de Acceso y Matriz de Permisos (RBAC)
 
-### Requisitos
-* Sistema Operativo Windows 10 o 11.
-* **.NET 8.0 SDK** instalado.
+El sistema implementa una matriz formal de control de acceso basada en roles (RBAC) que protege la privacidad de los datos personales y de salud:
 
-### Opcion 1: Script Directo (Recomendado)
-Ejecute `iniciar_fitcr.bat` ubicado en la raiz del proyecto para levantar Blazor y abrir `http://localhost:5200`.
+| Rol de Usuario | Acceso a Gestion de Usuarios | Modificacion de Roles / Estados / Pagos | Prescripcion y Variacion de Rutinas | Clases Grupales y Aforo | Privacidad de Identidad (Cedula) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Administrador** | Gestion total de miembros y entrenadores (alta, baja, edicion, asignacion de entrenador). | Si (activar/desactivar, reset de clave con cambio obligatorio al primer inicio, cobro de mensualidades y facturas). | Audita, asigna, edita y varia rutinas segun objetivo. | Programa y edita clases, administra aforos. | Acceso completo a cedula y datos sensibles. |
+| **Entrenador Personal** | Monitoreo de clientes asignados ("Solo mi ambito" / vista general) e historial de mediciones. | No (sin privilegios administrativos ni cobros). | Si (adapta metas por usuario y varia rutinas segun objetivo con Strategy; edita cargas/series/reps). | Inscribe miembros y consulta horarios/rutinas de clase. | **Dato Protegido (enmascarado)** para evitar sustraccion de PII. |
+| **Entrenador de Gimnasio** | Evaluacion fisica basica en sala (sin sobrescribir metas privadas de clientes con entrenador personal). | No (sin privilegios administrativos ni cobros). | Si (rutinas generales de adaptacion y planta). | Si (programa y edita clases colectivas, rangos horarios, rutina de leccion y aforos). | **Dato Protegido (enmascarado)** para evitar sustraccion de PII. |
+| **Miembro (Usuario Basico)** | **Exclusivamente "Mi Perfil y Mediciones" (no ve a otros miembros ni reportes Top 10).** | No (roles ocultos; consulta sus propios pagos y facturas). | Visualiza ultimas 5 / todas sus rutinas y registra lo que realmente ejecuto en su sesion. | Revisa rutina del instructor y rango horario antes de reservar o cancelar su cupo. | Solo visualiza su propia cedula. |
 
-### Opcion 2: Linea de Comandos (.NET CLI)
+### Principio de Aislamiento, Privacidad (PII) y Mejoras v2
+1. **Aislamiento para Miembros:**
+   * La lista general de usuarios y los reportes Top 10 quedan restringidos exclusivamente para Administradores y Entrenadores.
+   * La seccion de usuarios se transforma en **"Mi Perfil y Mediciones"** con identificacion en solo lectura y edicion exclusiva de medidas propias e IMC.
+
+2. **Proteccion de Cedula ante Entrenadores:**
+   * Los entrenadores visualizan la cedula enmascarada como `"Dato Protegido"` y trabajan unicamente con las metricas antropometricas necesarias (peso, altura, edad, IMC, % grasa y % musculo).
+
+3. **Panel Ejecutivo, Pagos, Facturacion y Mantenimiento (Administrador):**
+   * **Dashboard Global:** Indicadores consolidados del gimnasio (miembros activos/inactivos/bloqueados, entrenadores, ocupacion de aforo en clases y cobros proximos a vencer).
+   * **Control de Mensualidades y Facturacion (`Pagos y Facturas`):** Administracion de cobros mensuales, generacion automatica de **notificaciones al menos 5 dias antes del vencimiento**, registro de pago (Sinpe Movil, Tarjeta o Efectivo) y emision de **Factura** con desglose de Subtotal, IVA (13%) y Total imprimible.
+   * **Mantenimiento de Cuentas:** Activacion y desactivacion de miembros/entrenadores, y **restablecimiento de contraseñas** que activa el cambio obligatorio al primer inicio de sesion.
+   * **Auditoria de Gamificacion y Asistencia:** Identificacion de sedentarismo (*"El Fantasma del Gym"*), Top 10 Visitantes / Top 10 Ausentes filtrables por fecha, historial de visitas y turnos de entrenadores.
+
+4. **Gestion de Autenticacion y Cambio Obligatorio al Primer Inicio:**
+   * La clave predeterminada de los perfiles iniciales es `FitCR2026!`.
+   * Todo registro de usuario nuevo exige ingresar **contraseña y confirmacion**.
+   * Cuando un usuario es creado por administracion o su clave es restablecida (`RequiereCambioContrasena = true`), al iniciar sesion por primera vez el sistema exige definir y confirmar su nueva clave personal antes de habilitar el acceso.
+   * Cuentas en estado `Inactivo` o `Bloqueado` tienen bloqueado el acceso.
+
+5. **Flujo Diferenciado para Entrenadores y Registro Real de Rutinas:**
+   * **Entrenador Personal:** Administra su cartera 1 a 1, adapta metas objetivo individuales (peso, % grasa, % musculo, frecuencia semanal), registra mediciones historicas y varia rutinas por objetivo (*Hipertrofia, PerdidaGrasa, Fuerza, Resistencia, Adaptacion*). Recibe alertas automaticas cuando una rutina vence en <= 5 dias o se acerca una medicion.
+   * **Entrenador de Gimnasio:** Administra clases grupales, define rango horario y rutina asignada visible antes de la inscripcion, controla aforos y recibe notificaciones de cupos y reservas.
+   * **Ejecucion Real del Miembro:** El miembro puede ajustar en su rutina las series, repeticiones y kilos reales levantados en su entrenamiento del dia para calcular su tonelaje real y calorias quemadas.
+
+---
+
+## Guia de Instalacion y Ejecucion para el Docente
+
+### Requisitos del Sistema
+* Sistema Operativo: Windows 10 o Windows 11.
+* SDK: .NET 8.0 SDK (version 8.0.400 o superior).
+
+### Metodo 1: Ejecucion Directa mediante Script (Recomendado)
+1. Descargue o clone el repositorio en su equipo (rama `master`).
+2. Haga doble clic en el archivo `iniciar_fitcr.bat` ubicado en la raiz de la carpeta.
+3. El script compila el proyecto web, levanta el servidor Blazor y abre automaticamente `http://localhost:5200` en el navegador.
+
+### Metodo 2: Mediante Linea de Comandos (.NET CLI)
+Abra PowerShell o CMD en la raiz del proyecto y ejecute:
 ```powershell
 dotnet build "src/FitCR.sln"
 dotnet test "src/FitCR.Tests/FitCR.Tests.csproj" --collect:"XPlat Code Coverage"
 dotnet run --project "src/FitCR.Web/FitCR.Web.csproj" --launch-profile http
 ```
 
-### Perfiles de Prueba (Clave predeterminada: `FitCR2026!`)
-* **Administrador:** `admin@fitcr.com`
-* **Entrenador Personal:** `marcos.valverde@fitcr.com`
-* **Entrenador de Gimnasio:** `roberto.castillo@fitcr.com`
-* **Miembro Basico:** `1-1111-0001`
+### Metodo 3: Mediante Visual Studio 2022
+Abra la solucion `src/FitCR.sln`, establezca `FitCR.Web` como proyecto de inicio y presione `F5`.
 
 ---
 
-## Documentacion Tecnica
+## Perfiles de Demostracion para Evaluacion Rapida
 
-* [Documentacion_Tecnica_FitCR_v2.pdf](documentacion/Documentacion_Tecnica_FitCR_v2.pdf): Incluye portada, indice, decisiones de diseno, diagrama Entidad-Relacion (ER), manual web, resultados de pruebas y conclusiones.
+La pantalla de inicio (`Home.razor`) cuenta con un selector **"Acceso rapido de demostracion por rol"** que autocompleta credenciales (`FitCR2026!`):
+
+1. **Perfil Administrador:** `admin@fitcr.com` | Clave: `FitCR2026!`
+2. **Perfil Entrenador Personal:** `marcos.valverde@fitcr.com` | Clave: `FitCR2026!`
+3. **Perfil Entrenador de Gimnasio:** `roberto.castillo@fitcr.com` | Clave: `FitCR2026!`
+4. **Perfil Miembro Regular:** `1-1111-0001` (`carlos.rodriguez@fitcr.com`) | Clave: `FitCR2026!`
+5. **Registro de Nuevos Miembros:** Boton **"Registrarse como Nuevo Miembro"** con validacion de contraseña, confirmacion, calculo automatico de IMC e inicio con **0 dias inactivos** y **0 kg de tonelaje real**.
+
+---
+
+## Modulos Funcionales de la Aplicacion (v2)
+
+* **Panel Principal / Dashboard:** Tarjetas KPI filtrables por rango de fechas (`Desde` / `Hasta`), tonelaje real vs. planificado, dias inactivos, metas y diagnostico preventivo.
+* **Gestion de Usuarios / Mi Perfil / Entrenadores:** Control RBAC completo, metas adaptables, historial de mediciones, activacion/desactivacion y reset de claves.
+* **Rutinas y Ejercicios:** Vista de ultimas 5 rutinas, control de aumentos de carga, edicion/creacion adaptativa por objetivo (Strategy) y registro de entrenamiento real ejecutado.
+* **Clases Grupales y Aforo:** Vista previa obligatoria de la **rutina asignada por el instructor** y del **rango horario completo** antes de confirmar inscripcion.
+* **Historial de Visitas:** Registro cronologico filtrable por fechas de sesiones realizadas y auditoria de turnos de entrenadores.
+* **Pagos y Facturas:** Mensualidades, alertas automaticas >= 5 dias antes del cobro y generacion de factura imprimible.
+* **Insignias, Gamificacion y Top 10:** Insignias por metas de asistencia, grasa y musculo; alertas de descanso tras 5 visitas semanales; *"El Fantasma del Gym"* y reportes Top 10 (exclusivos para Administracion/Entrenadores).
+* **Notificaciones:** Bandeja cronologica para miembros y entrenadores con opcion de marcar leida y **eliminar individualmente o todas las leidas**.
+
+---
+
+## Pruebas Unitarias y Cobertura
+
+* Proyecto `src/FitCR.Tests/` implementado con **xUnit** y **Coverlet** sobre todos los controladores, estrategias de rutina y repositorio SQLite (`FitEfRepository`), superando el **80% de cobertura** requerido.
+
+---
+
+## Estructura del Repositorio
+
+* `/src/FitCR.Core/`: Modelos, estrategias, contexto EF Core SQLite (`FitDbContext`, `FitDatabaseSeeder`, `FitEfRepository`) y controladores.
+* `/src/FitCR.Web/`: Aplicacion Web en **Blazor Server (.NET 8)**.
+* `/src/FitCR.Tests/`: Suite de pruebas unitarias y de integracion (**xUnit**).
+* `/documentacion/`:
+  * `Entregable_1_Planificacion_FitCR.pdf`
+  * `Documentacion_Tecnica_FitCR.pdf` (Version 1)
+  * `Documentacion_Tecnica_FitCR_v2.pdf` (Version 2 con Diagrama ER, arquitectura web, pruebas y manual de ejecucion).
+* `iniciar_fitcr.bat` y `README.md`.

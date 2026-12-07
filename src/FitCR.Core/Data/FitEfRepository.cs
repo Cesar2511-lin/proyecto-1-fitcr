@@ -57,11 +57,6 @@ public class FitEfRepository : IFitRepository
         }
     }
 
-    public void GuardarCambios()
-    {
-        // Cada operacion transaccional confirma directamente contra SQLite.
-    }
-
     public List<UsuarioBasico> ObtenerUsuarios()
     {
         using var db = CrearContexto();

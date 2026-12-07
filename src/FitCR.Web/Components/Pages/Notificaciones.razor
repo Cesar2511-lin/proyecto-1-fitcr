@@ -41,7 +41,13 @@ else
         }
     </div>
 
-    @if (lista.Count == 0)
+    @if (propietario is Administrador)
+    {
+        <div class="card">
+            <p class="muted">Como Administrador, selecciona un miembro en el selector superior para revisar su bandeja cronologica o gestiona alertas de cobro desde <strong>Pagos y Facturas</strong>.</p>
+        </div>
+    }
+    else if (lista.Count == 0)
     {
         <div class="card"><p class="muted">No hay notificaciones registradas actualmente.</p></div>
     }

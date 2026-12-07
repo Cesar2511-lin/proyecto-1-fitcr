@@ -66,11 +66,6 @@ public class RepositorioMemoriaFake : IFitRepository
         else Facturas.Add(factura);
     }
 
-    public void GuardarCambios()
-    {
-        // No requiere persistencia fisica en pruebas unitarias
-    }
-
     public void CargarDatos()
     {
         // Inicializado vacio para control total por cada caso de prueba

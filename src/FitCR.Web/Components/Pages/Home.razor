@@ -104,6 +104,16 @@ else if (!Sesion.EstaAutenticado)
                                 }
                             </select>
                         </div>
+                        <div class="form-field">
+                            <label>Entrenador (Opcional)</label>
+                            <select @bind="_regEntrenadorId">
+                                <option value="">Sin asignar (Sala de Gimnasio)</option>
+                                @foreach (var ent in UsuarioCtrl.ListarEntrenadores())
+                                {
+                                    <option value="@ent.Id">@ent.NombreCompleto (@ent.Rol)</option>
+                                }
+                            </select>
+                        </div>
                     </div>
                     <button class="btn btn-success btn-block mt-2" @onclick="RegistrarMiembro">Completar Registro</button>
                 </div>
@@ -138,6 +148,11 @@ else if (Sesion.MiembroActivo != null)
             <div class="alert alert-info mt-2">@_mensajePanel</div>
         }
     </div>
+
+    @if (_fechaFin.Date < _fechaInicio.Date)
+    {
+        <div class="alert alert-error">La fecha final del filtro no puede ser menor que la fecha inicial.</div>
+    }
 
     <div class="kpi-grid">
         <div class="kpi-card">
@@ -334,6 +349,7 @@ else if (Sesion.EsAdministrador)
     private double _regPeso = 70.0;
     private double _regAltura = 1.70;
     private string _regObjetivo = "Adaptacion";
+    private string _regEntrenadorId = string.Empty;
 
     private DateTime _fechaInicio = DateTime.Today.AddDays(-30);
     private DateTime _fechaFin = DateTime.Today;
@@ -403,6 +419,7 @@ else if (Sesion.EsAdministrador)
             AlturaM = _regAltura,
             ObjetivoFitness = _regObjetivo,
             PesoObjetivoKg = _regPeso,
+            EntrenadorAsignadoId = string.IsNullOrWhiteSpace(_regEntrenadorId) ? null : _regEntrenadorId,
             Estado = "Activo"
         };
         nuevo.ActualizarIMC();

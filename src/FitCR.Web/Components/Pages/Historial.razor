@@ -1,0 +1,150 @@
+@page "/historial"
+@inject SesionFitService Sesion
+@inject UsuarioController UsuarioCtrl
+
+@if (!Sesion.EstaAutenticado)
+{
+    <div class="alert alert-error">Inicie sesion para consultar el historial de asistencia.</div>
+}
+else if (Sesion.MiembroActivo != null)
+{
+    var miembro = Sesion.MiembroActivo;
+    var visitas = miembro.HistorialAsistencias
+        .Where(a => a.FechaParsed.Date >= _desde.Date && a.FechaParsed.Date <= _hasta.Date)
+        .OrderByDescending(a => a.FechaParsed)
+        .ToList();
+
+    <div class="card">
+        <div class="actions-row" style="justify-content: space-between;">
+            <div>
+                <h2 style="margin-bottom:4px;">Historial de Visitas: @miembro.NombreCompleto</h2>
+                <span class="muted">Sesiones registradas en rango: <strong>@visitas.Count</strong> | Total minutos: <strong>@visitas.Sum(v => v.MinutosEntrenamiento)</strong> | Tonelaje: <strong>@visitas.Sum(v => v.VolumenLevantadoKg).ToString("N0") kg</strong></span>
+            </div>
+            <div class="actions-row">
+                <label class="muted"><strong>Desde:</strong></label>
+                <input type="date" @bind="_desde" />
+                <label class="muted"><strong>Hasta:</strong></label>
+                <input type="date" @bind="_hasta" />
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        @if (_hasta.Date < _desde.Date)
+        {
+            <div class="alert alert-error">La fecha final no puede ser menor que la fecha inicial.</div>
+        }
+        else if (visitas.Count == 0)
+        {
+            <p class="muted">No hay visitas registradas en el periodo seleccionado.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Fecha</th><th>Duracion</th><th>Calorias</th><th>Tonelaje Real Levantado</th></tr></thead>
+                    <tbody>
+                        @foreach (var a in visitas)
+                        {
+                            <tr>
+                                <td>@a.Fecha</td>
+                                <td>@a.MinutosEntrenamiento min</td>
+                                <td>@a.CaloriasQuemadas kcal</td>
+                                <td>@a.VolumenLevantadoKg.ToString("N0") kg</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+else if (Sesion.EsAdministrador)
+{
+    var entrenadores = UsuarioCtrl.ListarEntrenadores();
+    var usuarios = UsuarioCtrl.ListarUsuarios();
+
+    <div class="card">
+        <div class="actions-row" style="justify-content: space-between;">
+            <h2>Auditoria Global de Asistencia</h2>
+            <div class="actions-row">
+                <button class="btn @(!_verTurnosEntrenadores ? "btn-primary" : "btn-secondary") btn-sm" @onclick="() => _verTurnosEntrenadores = false">Visitas de Miembros</button>
+                <button class="btn @(_verTurnosEntrenadores ? "btn-primary" : "btn-secondary") btn-sm" @onclick="() => _verTurnosEntrenadores = true">Turnos de Entrenadores</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        @if (_verTurnosEntrenadores)
+        {
+            <h3>Control de Entrenadores en Turno (@entrenadores.Count)</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Entrenador</th><th>Cedula</th><th>Tipo</th><th>Detalle Operativo</th><th>Especialidad</th><th>Estado</th></tr></thead>
+                    <tbody>
+                        @foreach (var ent in entrenadores)
+                        {
+                            <tr>
+                                <td>@ent.NombreCompleto</td>
+                                <td>@ent.Cedula</td>
+                                <td>@ent.Rol</td>
+                                <td>@ent.ObtenerResumenOperativo()</td>
+                                <td>@ent.Especialidad</td>
+                                <td><span class="badge @(ent.Estado == "Activo" ? "badge-green" : "badge-red")">@ent.Estado</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            var historialGlobal = usuarios
+                .SelectMany(u => u.HistorialAsistencias.Select(a => new
+                {
+                    Miembro = u.NombreCompleto,
+                    u.Cedula,
+                    a.Fecha,
+                    a.MinutosEntrenamiento,
+                    a.CaloriasQuemadas,
+                    a.VolumenLevantadoKg
+                }))
+                .OrderByDescending(x => x.Fecha)
+                .Take(60)
+                .ToList();
+
+            <h3>Ultimas Visitas Registradas en el Gimnasio</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Fecha</th><th>Miembro</th><th>Cedula</th><th>Minutos</th><th>Calorias</th><th>Tonelaje</th></tr></thead>
+                    <tbody>
+                        @foreach (var h in historialGlobal)
+                        {
+                            <tr>
+                                <td>@h.Fecha</td>
+                                <td>@h.Miembro</td>
+                                <td>@h.Cedula</td>
+                                <td>@h.MinutosEntrenamiento min</td>
+                                <td>@h.CaloriasQuemadas kcal</td>
+                                <td>@h.VolumenLevantadoKg.ToString("N0") kg</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="card">
+        <h2>Historial de Visitas</h2>
+        <p class="muted">Seleccione un miembro en la barra superior para consultar su historial de asistencias.</p>
+    </div>
+}
+
+@code {
+    private DateTime _desde = DateTime.Today.AddDays(-60);
+    private DateTime _hasta = DateTime.Today;
+    private bool _verTurnosEntrenadores;
+}

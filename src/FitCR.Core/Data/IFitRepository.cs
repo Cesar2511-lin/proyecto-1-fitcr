@@ -22,6 +22,5 @@ public interface IFitRepository
     void GuardarPago(PagoMensualidad pago);
     void GuardarFactura(Factura factura);
 
-    void GuardarCambios();
     void CargarDatos();
 }

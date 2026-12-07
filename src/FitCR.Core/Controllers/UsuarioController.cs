@@ -199,6 +199,36 @@ public class UsuarioController
 
     public (bool Exito, string Mensaje) ActivarUsuario(string usuarioId) => CambiarEstadoUsuario(usuarioId, "Activo");
 
+    public (bool EsValido, string Mensaje) GuardarEntrenador(Entrenador entrenador)
+    {
+        if (string.IsNullOrWhiteSpace(entrenador.Nombre) || string.IsNullOrWhiteSpace(entrenador.Apellidos))
+            return (false, "El nombre y los apellidos del entrenador son obligatorios.");
+
+        if (string.IsNullOrWhiteSpace(entrenador.Cedula) || string.IsNullOrWhiteSpace(entrenador.Correo))
+            return (false, "La cedula y el correo del entrenador son obligatorios.");
+
+        if (string.IsNullOrWhiteSpace(entrenador.Id))
+        {
+            entrenador.Id = $"ENT-{DateTime.Now.Ticks % 10000}";
+        }
+
+        _repositorio.GuardarEntrenador(entrenador);
+        return (true, $"Entrenador '{entrenador.NombreCompleto}' guardado correctamente.");
+    }
+
+    public (bool Exito, string Mensaje) CambiarEstadoEntrenador(string entrenadorId, string nuevoEstado)
+    {
+        var ent = _repositorio.ObtenerEntrenadores().Find(e => e.Id == entrenadorId);
+        if (ent == null)
+        {
+            return (false, "El entrenador seleccionado no existe.");
+        }
+
+        ent.Estado = nuevoEstado;
+        _repositorio.GuardarEntrenador(ent);
+        return (true, $"El estado del entrenador '{ent.NombreCompleto}' ahora es '{nuevoEstado}'.");
+    }
+
     public (bool Exito, string Mensaje) AsignarEntrenadorAUsuario(string usuarioId, string? entrenadorId)
     {
         var usuario = _repositorio.ObtenerUsuarios().Find(u => u.Id == usuarioId);
