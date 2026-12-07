@@ -20,6 +20,8 @@ public class UsuarioBasico : Persona
     public double PorcentajeMusculoActual { get; set; } = 34.0;
     public double MusculoObjetivoPct { get; set; } = 38.0;
     public int FrecuenciaSemanalObjetivo { get; set; } = 4;
+    public string NotaObjetivoCliente { get; set; } = string.Empty;
+    public bool SolicitudRutinaPendiente { get; set; }
 
     public List<Rutina> Rutinas { get; set; } = new();
     public List<Asistencia> HistorialAsistencias { get; set; } = new();

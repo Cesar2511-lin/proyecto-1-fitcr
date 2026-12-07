@@ -85,4 +85,45 @@ public class RutinaControllerTests
         Assert.Equal(rMiercoles.Id, RutinaController.ObtenerRutinaDelDia(u, miercoles)?.Id);
         Assert.Equal(rLunes.Id, RutinaController.ObtenerRutinaDelDia(u, domingo)?.Id);
     }
+
+    [Fact]
+    public void TrazabilidadYNotificaciones_RegistraCreadorEditorSeguimientoEInvolucrados()
+    {
+        var repo = new RepositorioMemoriaFake();
+        var entCreador = new EntrenadorPersonal { Id = "ENT-1", Nombre = "Marcos", Apellidos = "Valverde" };
+        var entRevisor = new EntrenadorGimnasio { Id = "ENT-2", Nombre = "Roberto", Apellidos = "Castillo" };
+        repo.Entrenadores.AddRange(new Entrenador[] { entCreador, entRevisor });
+
+        var usuario = new UsuarioBasico
+        {
+            Id = "USR-1",
+            Nombre = "Ana",
+            Apellidos = "Solis",
+            EntrenadorAsignadoId = "ENT-1",
+            SolicitudRutinaPendiente = true
+        };
+        repo.Usuarios.Add(usuario);
+
+        var ctrl = new RutinaController(repo);
+        var rutina = RutinaController.ConstruirVariantePorObjetivo(usuario, "Fuerza", "Lunes", "Fuerza Base");
+
+        Assert.True(ctrl.AgregarOActualizarRutina(usuario, rutina, entCreador).EsValido);
+        Assert.False(usuario.SolicitudRutinaPendiente);
+        Assert.Equal("Marcos Valverde", rutina.CreadaPorNombre);
+        Assert.Equal("Marcos Valverde", rutina.UltimaModificacionPorNombre);
+        Assert.Contains("Marcos Valverde", entRevisor.Notificaciones[0].Mensaje);
+
+        // Otro entrenador edita y registra seguimiento conservando al creador original y notificando a todos
+        rutina.Objetivo = "Hipertrofia";
+        Assert.True(ctrl.AgregarOActualizarRutina(usuario, rutina, entRevisor).EsValido);
+        Assert.Equal("Marcos Valverde", rutina.CreadaPorNombre);
+        Assert.Equal("Roberto Castillo", rutina.UltimaModificacionPorNombre);
+        Assert.Contains("actualizo", usuario.Notificaciones[0].Mensaje);
+        Assert.Contains("Roberto Castillo", entCreador.Notificaciones[0].Mensaje);
+
+        Assert.True(ctrl.RegistrarSeguimientoRutina(usuario, rutina.Id, "Aumentar 2.5 kg la proxima semana", entRevisor).Exito);
+        Assert.Contains("Aumentar 2.5 kg", rutina.UltimoSeguimiento);
+        Assert.Contains("Seguimiento", usuario.Notificaciones[0].Titulo);
+        Assert.Contains("Aumentar 2.5 kg", entCreador.Notificaciones[0].Mensaje);
+    }
 }

@@ -235,5 +235,16 @@ public class UsuarioControllerTests
         Assert.False(ctrl.GuardarEntrenador(new EntrenadorPersonal()).EsValido);
         Assert.True(ctrl.CambiarEstadoEntrenador(nuevoEnt.Id, "Inactivo").Exito);
         Assert.False(ctrl.CambiarEstadoEntrenador("NO-EXISTE", "Activo").Exito);
+
+        var miembro = repo.Usuarios[0];
+        var ent1 = repo.Entrenadores[0];
+        var ent2 = repo.Entrenadores[1];
+        var sol = ctrl.SolicitarRutinaPersonalizada(miembro, "Fuerza", 5, 76.5, "Enfoque en pierna y espalda");
+        Assert.True(sol.Exito);
+        Assert.True(miembro.SolicitudRutinaPendiente);
+        Assert.Equal("Fuerza", miembro.ObjetivoFitness);
+        Assert.Contains("Solicitud Prioritaria", ent1.Notificaciones[0].Titulo);
+        Assert.Contains("Nueva Solicitud", ent2.Notificaciones[0].Titulo);
+        Assert.False(ctrl.SolicitarRutinaPersonalizada(miembro, "Fuerza", 0, 76.5).Exito);
     }
 }

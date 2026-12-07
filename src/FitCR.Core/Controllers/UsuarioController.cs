@@ -470,6 +470,74 @@ public class UsuarioController
     }
 
     /// <summary>
+    /// Registra el objetivo fitness y observaciones del miembro y notifica a todos los entrenadores (destacando al entrenador asignado si existe).
+    /// </summary>
+    public (bool Exito, string Mensaje) SolicitarRutinaPersonalizada(
+        UsuarioBasico usuario,
+        string objetivo,
+        int frecuenciaSemanal,
+        double pesoObjetivoKg,
+        string notaCliente = "")
+    {
+        if (!string.Equals(usuario.Estado, "Activo", StringComparison.OrdinalIgnoreCase))
+        {
+            return (false, "Su cuenta debe estar activa para enviar solicitudes de rutina.");
+        }
+
+        if (string.IsNullOrWhiteSpace(objetivo))
+        {
+            return (false, "Debe seleccionar su objetivo principal en el gimnasio.");
+        }
+
+        if (frecuenciaSemanal < 1 || frecuenciaSemanal > 7)
+        {
+            return (false, "La frecuencia semanal debe ubicarse entre 1 y 7 dias.");
+        }
+
+        if (pesoObjetivoKg <= 20 || pesoObjetivoKg >= 350)
+        {
+            return (false, "Indique un peso meta valido en kilogramos.");
+        }
+
+        usuario.ObjetivoFitness = objetivo.Trim();
+        usuario.FrecuenciaSemanalObjetivo = frecuenciaSemanal;
+        usuario.PesoObjetivoKg = Math.Round(pesoObjetivoKg, 1);
+        usuario.NotaObjetivoCliente = (notaCliente ?? string.Empty).Trim();
+        usuario.SolicitudRutinaPendiente = true;
+
+        var detalleNota = string.IsNullOrWhiteSpace(usuario.NotaObjetivoCliente)
+            ? "Sin observaciones adicionales."
+            : $"Preferencias: {usuario.NotaObjetivoCliente}";
+
+        usuario.Notificaciones.Insert(0, new Notificacion
+        {
+            Titulo = $"Objetivo enviado: {usuario.ObjetivoFitness}",
+            Mensaje = $"Se notifico a los entrenadores tu meta ({usuario.FrecuenciaSemanalObjetivo} dias/semana, peso meta {usuario.PesoObjetivoKg:F1} kg). {detalleNota}"
+        });
+        _repositorio.GuardarUsuario(usuario);
+
+        var entrenadoresActivos = _repositorio.ObtenerEntrenadores()
+            .Where(e => string.Equals(e.Estado, "Activo", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        foreach (var ent in entrenadoresActivos)
+        {
+            var esAsignado = !string.IsNullOrWhiteSpace(usuario.EntrenadorAsignadoId) &&
+                             usuario.EntrenadorAsignadoId == ent.Id;
+            ent.Notificaciones.Insert(0, new Notificacion
+            {
+                Titulo = esAsignado
+                    ? $"Solicitud Prioritaria de Rutina (Cliente Asignado): {usuario.NombreCompleto}"
+                    : $"Nueva Solicitud de Rutina Personalizada: {usuario.NombreCompleto}",
+                Mensaje = $"Objetivo: {usuario.ObjetivoFitness} | {usuario.FrecuenciaSemanalObjetivo} dias/sem | Peso meta: {usuario.PesoObjetivoKg:F1} kg. {detalleNota}"
+            });
+            _repositorio.GuardarEntrenador(ent);
+        }
+
+        return (true, $"Objetivo '{usuario.ObjetivoFitness}' registrado y notificado a {entrenadoresActivos.Count} entrenador(es).");
+    }
+
+    /// <summary>
     /// Reasigna el rol de acceso de un miembro registrado.
     /// </summary>
     public (bool Exito, string Mensaje) CambiarRolUsuario(string usuarioId, string nuevoRol)

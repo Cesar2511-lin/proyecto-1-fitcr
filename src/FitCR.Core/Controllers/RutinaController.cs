@@ -21,9 +21,12 @@ public class RutinaController
     }
 
     /// <summary>
-    /// Valida los ejercicios y agrega o actualiza una rutina asignada a un miembro.
+    /// Valida los ejercicios, registra quien creo y modifico la rutina y notifica a todos los involucrados.
     /// </summary>
-    public (bool EsValido, string Mensaje) AgregarOActualizarRutina(UsuarioBasico usuario, Rutina rutina)
+    public (bool EsValido, string Mensaje) AgregarOActualizarRutina(
+        UsuarioBasico usuario,
+        Rutina rutina,
+        Persona? autor = null)
     {
         if (string.IsNullOrWhiteSpace(rutina.Nombre))
             return (false, "El nombre descriptivo de la rutina es obligatorio.");
@@ -39,24 +42,127 @@ public class RutinaController
                 return (false, "Las series y repeticiones de cada ejercicio deben ser mayores a cero.");
         }
 
+        var autorId = autor?.Id ?? "SISTEMA";
+        var autorNombre = autor?.NombreCompleto ?? "Equipo Fit.CR";
+        var fechaHoy = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
         var idx = usuario.Rutinas.FindIndex(r => r.Id == rutina.Id);
-        if (idx >= 0)
+        var esEdicion = idx >= 0;
+        var atendiaSolicitud = usuario.SolicitudRutinaPendiente;
+
+        if (esEdicion)
         {
+            var previa = usuario.Rutinas[idx];
+            rutina.CreadaPorId = string.IsNullOrWhiteSpace(previa.CreadaPorId) ? autorId : previa.CreadaPorId;
+            rutina.CreadaPorNombre = string.IsNullOrWhiteSpace(previa.CreadaPorNombre) ? autorNombre : previa.CreadaPorNombre;
+            rutina.FechaAsignacion = previa.FechaAsignacion;
+            rutina.UltimaModificacionPorId = autorId;
+            rutina.UltimaModificacionPorNombre = autorNombre;
+            rutina.UltimoSeguimiento = $"Modificada el {fechaHoy} por {autorNombre}";
             usuario.Rutinas[idx] = rutina;
         }
         else
         {
+            rutina.CreadaPorId = string.IsNullOrWhiteSpace(rutina.CreadaPorId) ? autorId : rutina.CreadaPorId;
+            rutina.CreadaPorNombre = string.IsNullOrWhiteSpace(rutina.CreadaPorNombre) ? autorNombre : rutina.CreadaPorNombre;
+            rutina.UltimaModificacionPorId = autorId;
+            rutina.UltimaModificacionPorNombre = autorNombre;
+            rutina.FechaAsignacion = fechaHoy;
+            rutina.UltimoSeguimiento = $"Creada y asignada el {fechaHoy} por {autorNombre}";
             usuario.Rutinas.Insert(0, rutina);
         }
 
+        usuario.SolicitudRutinaPendiente = false;
+
+        var accionTexto = esEdicion ? "actualizo" : "creo y asigno";
         usuario.Notificaciones.Insert(0, new Notificacion
         {
-            Titulo = $"Nueva rutina asignada ({rutina.Objetivo})",
-            Mensaje = $"Se asigno '{rutina.Nombre}' para el dia {rutina.DiaSemana} (Vence: {rutina.FechaVencimiento})."
+            Titulo = $"{(esEdicion ? "Rutina modificada" : "Nueva rutina asignada")} ({rutina.Objetivo})",
+            Mensaje = $"{autorNombre} {accionTexto} '{rutina.Nombre}' para el dia {rutina.DiaSemana} (Vence: {rutina.FechaVencimiento})."
         });
 
         _repositorio.GuardarUsuario(usuario);
-        return (true, "Rutina almacenada correctamente.");
+        NotificarEntrenadoresInvolucrados(usuario, rutina, autor, autorNombre, accionTexto, atendiaSolicitud);
+
+        return (true, $"Rutina almacenada correctamente por {autorNombre}.");
+    }
+
+    /// <summary>
+    /// Registra una nota de seguimiento sobre una rutina existente identificando al entrenador y notificando a los involucrados.
+    /// </summary>
+    public (bool Exito, string Mensaje) RegistrarSeguimientoRutina(
+        UsuarioBasico usuario,
+        string rutinaId,
+        string notaSeguimiento,
+        Persona? autor = null)
+    {
+        var rutina = usuario.Rutinas.Find(r => r.Id == rutinaId);
+        if (rutina == null)
+        {
+            return (false, "No se encontro la rutina para registrar seguimiento.");
+        }
+
+        if (string.IsNullOrWhiteSpace(notaSeguimiento))
+        {
+            return (false, "Ingrese una observacion breve para registrar el seguimiento.");
+        }
+
+        var autorId = autor?.Id ?? "SISTEMA";
+        var autorNombre = autor?.NombreCompleto ?? "Equipo Fit.CR";
+        var fechaHoy = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        rutina.UltimaModificacionPorId = autorId;
+        rutina.UltimaModificacionPorNombre = autorNombre;
+        rutina.UltimoSeguimiento = $"Seguimiento ({fechaHoy}) por {autorNombre}: {notaSeguimiento.Trim()}";
+
+        usuario.Notificaciones.Insert(0, new Notificacion
+        {
+            Titulo = $"Seguimiento en rutina: {rutina.Nombre}",
+            Mensaje = $"{autorNombre} registro seguimiento ({rutina.DiaSemana}): {notaSeguimiento.Trim()}"
+        });
+
+        _repositorio.GuardarUsuario(usuario);
+        NotificarEntrenadoresInvolucrados(usuario, rutina, autor, autorNombre, "dio seguimiento a", false, notaSeguimiento.Trim());
+
+        return (true, $"Seguimiento registrado y notificado por {autorNombre}.");
+    }
+
+    private void NotificarEntrenadoresInvolucrados(
+        UsuarioBasico usuario,
+        Rutina rutina,
+        Persona? autor,
+        string autorNombre,
+        string accionTexto,
+        bool atendiaSolicitud,
+        string? detalleExtra = null)
+    {
+        var entrenadores = _repositorio.ObtenerEntrenadores();
+        var involucrados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (atendiaSolicitud)
+        {
+            foreach (var e in entrenadores)
+            {
+                involucrados.Add(e.Id);
+            }
+        }
+        else
+        {
+            if (autor is Entrenador) involucrados.Add(autor.Id);
+            if (!string.IsNullOrWhiteSpace(usuario.EntrenadorAsignadoId)) involucrados.Add(usuario.EntrenadorAsignadoId);
+            if (!string.IsNullOrWhiteSpace(rutina.CreadaPorId) && rutina.CreadaPorId != "SISTEMA") involucrados.Add(rutina.CreadaPorId);
+        }
+
+        var sufijo = string.IsNullOrWhiteSpace(detalleExtra) ? string.Empty : $" Detalle: {detalleExtra}";
+        foreach (var ent in entrenadores.Where(e => involucrados.Contains(e.Id)).ToList())
+        {
+            ent.Notificaciones.Insert(0, new Notificacion
+            {
+                Titulo = $"Gestion de rutina: {usuario.NombreCompleto} ({rutina.DiaSemana})",
+                Mensaje = $"{autorNombre} {accionTexto} '{rutina.Nombre}' ({rutina.Objetivo}).{sufijo}"
+            });
+            _repositorio.GuardarEntrenador(ent);
+        }
     }
 
     /// <summary>

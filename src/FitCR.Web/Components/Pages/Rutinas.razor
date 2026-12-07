@@ -15,12 +15,14 @@ else if (Sesion.EsEntrenador || Sesion.EsAdministrador)
 {
     var instructores = UsuarioCtrl.ListarEntrenadores();
     var instructoresGrupales = instructores.Where(e => e.PuedeProgramarClasesGrupales()).ToList();
+    var todosMiembros = UsuarioCtrl.ListarUsuarios();
+    var solicitudesPendientes = todosMiembros.Where(u => u.SolicitudRutinaPendiente).ToList();
 
     <div class="card">
         <div class="actions-row" style="justify-content: space-between;">
             <div>
                 <h2 style="margin-bottom:4px;">Gestion Simplificada de Rutinas (Personales y Grupales)</h2>
-                <span class="muted">Dia actual: <strong>@_diaHoyTexto</strong> | Un mismo entrenador puede gestionar rutinas personales por miembro y programar rutinas de clases grupales.</span>
+                <span class="muted">Dia actual: <strong>@_diaHoyTexto</strong> | Todos los entrenadores visualizan solicitudes, crean/modifican rutinas dejando su identificacion y notifican a los involucrados.</span>
             </div>
             <div class="actions-row">
                 <button class="btn @(!_modoGrupal ? "btn-primary" : "btn-secondary") btn-sm" @onclick="() => _modoGrupal = false">Rutinas Personales</button>
@@ -36,7 +38,6 @@ else if (Sesion.EsEntrenador || Sesion.EsAdministrador)
     @if (_modoGrupal)
     {
         var clases = ClaseCtrl.ListarClases();
-        var usuarios = UsuarioCtrl.ListarUsuarios();
         <div class="grid-2">
             <div class="card">
                 <h3>Clases Grupales Activas (@clases.Count)</h3>
@@ -64,7 +65,7 @@ else if (Sesion.EsEntrenador || Sesion.EsAdministrador)
                 @if (_claseSeguimiento != null)
                 {
                     var nombresInscritos = _claseSeguimiento.Inscritos
-                        .Select(id => usuarios.Find(u => u.Id == id)?.NombreCompleto ?? id)
+                        .Select(id => todosMiembros.Find(u => u.Id == id)?.NombreCompleto ?? id)
                         .ToList();
                     <div class="alert alert-info mt-3">
                         <strong>Seguimiento de Inscritos en @_claseSeguimiento.Nombre (@nombresInscritos.Count / @_claseSeguimiento.CupoMaximo):</strong><br />
@@ -111,143 +112,191 @@ else if (Sesion.EsEntrenador || Sesion.EsAdministrador)
             </div>
         </div>
     }
-    else if (Sesion.MiembroActivo == null)
-    {
-        <div class="card">
-            <h3>Seleccione un Miembro en la Barra Superior</h3>
-            <p class="muted">Elija cualquier usuario en el selector <strong>Miembro activo</strong> de arriba para crear, modificar o dar seguimiento a sus rutinas personales, o cambie a la pestaña <strong>Rutinas de Clases Grupales</strong>.</p>
-        </div>
-    }
     else
     {
-        var miembro = Sesion.MiembroActivo;
-        var rutinasMostradas = _verTodas ? miembro.Rutinas : RutinaController.ObtenerUltimasRutinas(miembro, 5);
-        var activa = _rutinaSeleccionada ?? rutinasMostradas.FirstOrDefault();
-        var proximasVencer = miembro.Rutinas.Count(r => r.EstaProximaAVencer(5));
-        var ultimasSesiones = miembro.HistorialAsistencias.OrderByDescending(a => a.FechaParsed).Take(4).ToList();
-
-        <div class="card">
-            <div class="actions-row" style="justify-content: space-between;">
-                <div>
-                    <h3 style="margin-bottom:4px;">Seguimiento de Atleta: @miembro.NombreCompleto (@miembro.ObjetivoFitness)</h3>
-                    <span class="muted">
-                        Visitas esta semana: <strong>@miembro.VisitasSemanaActual() / @miembro.FrecuenciaSemanalObjetivo</strong> |
-                        Rutinas registradas: <strong>@miembro.Rutinas.Count</strong> |
-                        Proximas a vencer (&lt;= 5d): <strong>@proximasVencer</strong>
-                    </span>
+        @if (solicitudesPendientes.Count > 0)
+        {
+            <div class="card" style="border-left: 5px solid #f59e0b;">
+                <h3>Solicitudes de Rutina Personalizada (@solicitudesPendientes.Count) — Visibles para Todos los Entrenadores</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Miembro</th><th>Objetivo</th><th>Meta</th><th>Entrenador Asignado</th><th>Indicaciones del Usuario</th><th>Accion</th></tr></thead>
+                        <tbody>
+                            @foreach (var sol in solicitudesPendientes)
+                            {
+                                var nombreAsig = string.IsNullOrWhiteSpace(sol.EntrenadorAsignadoId)
+                                    ? "Abierta a cualquier entrenador"
+                                    : (instructores.Find(e => e.Id == sol.EntrenadorAsignadoId)?.NombreCompleto ?? sol.EntrenadorAsignadoId);
+                                <tr>
+                                    <td><strong>@sol.NombreCompleto</strong></td>
+                                    <td><span class="badge badge-blue">@sol.ObjetivoFitness</span></td>
+                                    <td>@sol.FrecuenciaSemanalObjetivo d/sem | @sol.PesoObjetivoKg.ToString("F1") kg</td>
+                                    <td>@nombreAsig</td>
+                                    <td>@(string.IsNullOrWhiteSpace(sol.NotaObjetivoCliente) ? "Sin notas adicionales" : sol.NotaObjetivoCliente)</td>
+                                    <td><button class="btn btn-success btn-sm" @onclick="() => AtenderSolicitud(sol.Id)">Atender y Crear Rutina</button></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
                 </div>
-                <label><input type="checkbox" @bind="_verTodas" /> Ver todas</label>
             </div>
-        </div>
+        }
 
-        <div class="grid-2">
+        @if (Sesion.MiembroActivo == null)
+        {
             <div class="card">
-                <h3>Rutinas de @miembro.NombreCompleto (@rutinasMostradas.Count)</h3>
-                <p class="muted">La marca <strong>Activa</strong> indica la rutina de hoy (@_diaHoyTexto); puedes editar cualquier dia sin restriccion.</p>
-                <table>
-                    <thead><tr><th>Nombre</th><th>Dia</th><th>Objetivo</th><th>Tonelaje</th><th>Vence</th><th>Accion</th></tr></thead>
-                    <tbody>
-                        @foreach (var r in rutinasMostradas)
-                        {
-                            var esSeleccionada = activa?.Id == r.Id;
-                            <tr style="@(esSeleccionada ? "background:#eff6ff; font-weight:600;" : "")">
-                                <td>@r.Nombre</td>
-                                <td>@r.DiaSemana</td>
-                                <td><span class="badge badge-blue">@r.Objetivo</span></td>
-                                <td>@r.VolumenTotalKg.ToString("N0") kg</td>
-                                <td>@r.FechaVencimiento</td>
-                                <td class="actions-row">
-                                    <button class="btn @(esSeleccionada ? "btn-success" : "btn-primary") btn-sm" @onclick="() => SeleccionarRutina(r)">@(esSeleccionada ? "Activa" : "Ver")</button>
-                                    <button class="btn btn-warning btn-sm" @onclick="() => CargarRutinaParaEditar(r)">Editar</button>
-                                    <button class="btn btn-danger btn-sm" @onclick="() => EliminarRutina(r.Id)">Quitar</button>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-
-                <h4 class="mt-3">Ultimas Sesiones Completadas por el Miembro</h4>
-                @if (ultimasSesiones.Count == 0)
-                {
-                    <p class="muted">Sin sesiones reales registradas aun.</p>
-                }
-                else
-                {
-                    <ul>
-                        @foreach (var s in ultimasSesiones)
-                        {
-                            <li><strong>@s.Fecha @s.HoraIngreso</strong>: @(string.IsNullOrWhiteSpace(s.RutinaNombre) ? "Entrenamiento" : s.RutinaNombre) — @s.VolumenLevantadoKg.ToString("N0") kg (@s.MinutosEntrenamiento min)</li>
-                        }
-                    </ul>
-                }
+                <h3>Seleccione un Miembro en la Barra Superior</h3>
+                <p class="muted">Elija cualquier usuario en el selector <strong>Miembro activo</strong> de arriba (o atienda una solicitud pendiente) para crear, modificar o dar seguimiento a sus rutinas personales, o cambie a <strong>Rutinas de Clases Grupales</strong>.</p>
             </div>
+        }
+        else
+        {
+            var miembro = Sesion.MiembroActivo;
+            var rutinasMostradas = _verTodas ? miembro.Rutinas : RutinaController.ObtenerUltimasRutinas(miembro, 5);
+            var activa = _rutinaSeleccionada ?? rutinasMostradas.FirstOrDefault();
+            var proximasVencer = miembro.Rutinas.Count(r => r.EstaProximaAVencer(5));
+            var ultimasSesiones = miembro.HistorialAsistencias.OrderByDescending(a => a.FechaParsed).Take(4).ToList();
 
             <div class="card">
                 <div class="actions-row" style="justify-content: space-between;">
-                    <h3>@(_rutinaEditandoId == null ? "Crear Rutina (2 Pasos)" : $"Editando: {_nuevoNombreRutina}")</h3>
-                    @if (_rutinaEditandoId != null)
-                    {
-                        <button class="btn btn-secondary btn-sm" @onclick="CancelarEdicionRutina">Cancelar Edicion</button>
-                    }
-                </div>
-                <div class="form-grid">
-                    <div class="form-field">
-                        <label>1. Objetivo (Strategy)</label>
-                        <select @bind="_nuevoObjetivo">
-                            @foreach (var obj in FabricaEstrategiasRutina.ObtenerObjetivosDisponibles())
-                            {
-                                <option value="@obj">@obj</option>
-                            }
-                        </select>
+                    <div>
+                        <h3 style="margin-bottom:4px;">Seguimiento de Atleta: @miembro.NombreCompleto (@miembro.ObjetivoFitness)</h3>
+                        <span class="muted">
+                            Visitas esta semana: <strong>@miembro.VisitasSemanaActual() / @miembro.FrecuenciaSemanalObjetivo</strong> |
+                            Peso meta: <strong>@miembro.PesoObjetivoKg.ToString("F1") kg</strong> |
+                            Rutinas: <strong>@miembro.Rutinas.Count</strong> |
+                            Por vencer (&lt;= 5d): <strong>@proximasVencer</strong>
+                        </span>
+                        @if (!string.IsNullOrWhiteSpace(miembro.NotaObjetivoCliente))
+                        {
+                            <div class="muted" style="margin-top:4px;"><strong>Indicaciones del miembro:</strong> @miembro.NotaObjetivoCliente</div>
+                        }
                     </div>
-                    <div class="form-field">
-                        <label>Dia de la Semana</label>
-                        <select @bind="_nuevoDia">
-                            <option>Lunes</option><option>Martes</option><option>Miercoles</option>
-                            <option>Jueves</option><option>Viernes</option><option>Sabado</option><option>Domingo</option>
-                        </select>
-                    </div>
-                    <div class="form-field"><label>Nombre de Rutina</label><input @bind="_nuevoNombreRutina" /></div>
-                    <div class="form-field"><label>Vence</label><input type="date" @bind="_fechaVencimiento" /></div>
+                    <label><input type="checkbox" @bind="_verTodas" /> Ver todas</label>
                 </div>
+            </div>
 
-                <div class="actions-row mt-2">
-                    <button class="btn btn-primary" @onclick="GenerarVariantePorObjetivo">Generar Base Automatica</button>
-                    <button class="btn btn-success" @onclick="GuardarNuevaRutina">2. Guardar Rutina</button>
-                </div>
-
-                <div class="form-grid mt-3">
-                    <div class="form-field"><label>Ejercicio</label><input @bind="_ejNombre" /></div>
-                    <div class="form-field"><label>Series</label><input type="number" min="1" @bind="_ejSeries" /></div>
-                    <div class="form-field"><label>Reps</label><input type="number" min="1" @bind="_ejReps" /></div>
-                    <div class="form-field"><label>Carga (kg)</label><input type="number" step="0.5" min="0" @bind="_ejPeso" /></div>
-                    <div class="form-field"><label>Descanso (s)</label><input type="number" min="10" @bind="_ejDescanso" /></div>
-                </div>
-                <button class="btn btn-secondary btn-sm" @onclick="AgregarEjercicioManual">Agregar Ejercicio</button>
-
-                @if (_ejerciciosBorrador.Count > 0)
-                {
-                    <div class="table-wrap mt-2">
+            <div class="grid-2">
+                <div class="card">
+                    <h3>Rutinas de @miembro.NombreCompleto (@rutinasMostradas.Count)</h3>
+                    <p class="muted">La marca <strong>Activa</strong> indica la rutina de hoy (@_diaHoyTexto); cada rutina identifica quien la creo y quien dio seguimiento o la modifico.</p>
+                    <div class="table-wrap">
                         <table>
-                            <thead><tr><th>Ejercicio</th><th>Series</th><th>Reps</th><th>Carga (kg)</th><th>Desc.</th><th>Quitar</th></tr></thead>
+                            <thead><tr><th>Nombre</th><th>Dia</th><th>Objetivo</th><th>Creada / Seguimiento</th><th>Accion</th></tr></thead>
                             <tbody>
-                                @foreach (var ej in _ejerciciosBorrador)
+                                @foreach (var r in rutinasMostradas)
                                 {
-                                    <tr>
-                                        <td>@ej.Nombre</td>
-                                        <td><input type="number" min="1" style="width:55px" @bind="ej.Series" /></td>
-                                        <td><input type="number" min="1" style="width:55px" @bind="ej.Repeticiones" /></td>
-                                        <td><input type="number" step="0.5" style="width:70px" @bind="ej.PesoKg" /></td>
-                                        <td><input type="number" min="10" style="width:60px" @bind="ej.DescansoSeg" /></td>
-                                        <td><button class="btn btn-danger btn-sm" @onclick="() => _ejerciciosBorrador.Remove(ej)">X</button></td>
+                                    var esSeleccionada = activa?.Id == r.Id;
+                                    <tr style="@(esSeleccionada ? "background:#eff6ff; font-weight:600;" : "")">
+                                        <td>@r.Nombre<br /><span class="muted">@r.VolumenTotalKg.ToString("N0") kg | Vence @r.FechaVencimiento</span></td>
+                                        <td>@r.DiaSemana</td>
+                                        <td><span class="badge badge-blue">@r.Objetivo</span></td>
+                                        <td>
+                                            <strong>Creada:</strong> @(string.IsNullOrWhiteSpace(r.CreadaPorNombre) ? "Equipo Fit.CR" : r.CreadaPorNombre)<br />
+                                            <span class="muted">@(string.IsNullOrWhiteSpace(r.UltimoSeguimiento) ? "Sin cambios recientes" : r.UltimoSeguimiento)</span>
+                                        </td>
+                                        <td class="actions-row">
+                                            <button class="btn @(esSeleccionada ? "btn-success" : "btn-primary") btn-sm" @onclick="() => SeleccionarRutina(r)">@(esSeleccionada ? "Activa" : "Ver")</button>
+                                            <button class="btn btn-warning btn-sm" @onclick="() => CargarRutinaParaEditar(r)">Editar</button>
+                                            <button class="btn btn-danger btn-sm" @onclick="() => EliminarRutina(r.Id)">Quitar</button>
+                                        </td>
                                     </tr>
                                 }
                             </tbody>
                         </table>
                     </div>
-                }
+
+                    @if (activa != null)
+                    {
+                        <div class="actions-row mt-3" style="border-top:1px solid #e2e8f0; padding-top:10px;">
+                            <input placeholder="@($"Nota de seguimiento para {activa.Nombre}...")" @bind="_notaSeguimiento" style="flex:1; min-width:220px; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px;" />
+                            <button class="btn btn-primary btn-sm" @onclick="() => GuardarSeguimientoRutina(activa.Id)">Registrar Seguimiento y Notificar</button>
+                        </div>
+                    }
+
+                    <h4 class="mt-3">Ultimas Sesiones Completadas por el Miembro</h4>
+                    @if (ultimasSesiones.Count == 0)
+                    {
+                        <p class="muted">Sin sesiones reales registradas aun.</p>
+                    }
+                    else
+                    {
+                        <ul>
+                            @foreach (var s in ultimasSesiones)
+                            {
+                                <li><strong>@s.Fecha @s.HoraIngreso</strong>: @(string.IsNullOrWhiteSpace(s.RutinaNombre) ? "Entrenamiento" : s.RutinaNombre) — @s.VolumenLevantadoKg.ToString("N0") kg (@s.MinutosEntrenamiento min)</li>
+                            }
+                        </ul>
+                    }
+                </div>
+
+                <div class="card">
+                    <div class="actions-row" style="justify-content: space-between;">
+                        <h3>@(_rutinaEditandoId == null ? "Crear Rutina (2 Pasos)" : $"Editando: {_nuevoNombreRutina}")</h3>
+                        @if (_rutinaEditandoId != null)
+                        {
+                            <button class="btn btn-secondary btn-sm" @onclick="CancelarEdicionRutina">Cancelar Edicion</button>
+                        }
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label>1. Objetivo (Strategy)</label>
+                            <select @bind="_nuevoObjetivo">
+                                @foreach (var obj in FabricaEstrategiasRutina.ObtenerObjetivosDisponibles())
+                                {
+                                    <option value="@obj">@obj</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label>Dia de la Semana</label>
+                            <select @bind="_nuevoDia">
+                                <option>Lunes</option><option>Martes</option><option>Miercoles</option>
+                                <option>Jueves</option><option>Viernes</option><option>Sabado</option><option>Domingo</option>
+                            </select>
+                        </div>
+                        <div class="form-field"><label>Nombre de Rutina</label><input @bind="_nuevoNombreRutina" /></div>
+                        <div class="form-field"><label>Vence</label><input type="date" @bind="_fechaVencimiento" /></div>
+                    </div>
+
+                    <div class="actions-row mt-2">
+                        <button class="btn btn-primary" @onclick="GenerarVariantePorObjetivo">Generar Base Automatica</button>
+                        <button class="btn btn-success" @onclick="GuardarNuevaRutina">2. Guardar y Notificar</button>
+                    </div>
+
+                    <div class="form-grid mt-3">
+                        <div class="form-field"><label>Ejercicio</label><input @bind="_ejNombre" /></div>
+                        <div class="form-field"><label>Series</label><input type="number" min="1" @bind="_ejSeries" /></div>
+                        <div class="form-field"><label>Reps</label><input type="number" min="1" @bind="_ejReps" /></div>
+                        <div class="form-field"><label>Carga (kg)</label><input type="number" step="0.5" min="0" @bind="_ejPeso" /></div>
+                        <div class="form-field"><label>Descanso (s)</label><input type="number" min="10" @bind="_ejDescanso" /></div>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" @onclick="AgregarEjercicioManual">Agregar Ejercicio</button>
+
+                    @if (_ejerciciosBorrador.Count > 0)
+                    {
+                        <div class="table-wrap mt-2">
+                            <table>
+                                <thead><tr><th>Ejercicio</th><th>Series</th><th>Reps</th><th>Carga (kg)</th><th>Desc.</th><th>Quitar</th></tr></thead>
+                                <tbody>
+                                    @foreach (var ej in _ejerciciosBorrador)
+                                    {
+                                        <tr>
+                                            <td>@ej.Nombre</td>
+                                            <td><input type="number" min="1" style="width:55px" @bind="ej.Series" /></td>
+                                            <td><input type="number" min="1" style="width:55px" @bind="ej.Repeticiones" /></td>
+                                            <td><input type="number" step="0.5" style="width:70px" @bind="ej.PesoKg" /></td>
+                                            <td><input type="number" min="10" style="width:60px" @bind="ej.DescansoSeg" /></td>
+                                            <td><button class="btn btn-danger btn-sm" @onclick="() => _ejerciciosBorrador.Remove(ej)">X</button></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
             </div>
-        </div>
+        }
     }
 }
 else if (Sesion.MiembroActivo != null)
@@ -263,7 +312,12 @@ else if (Sesion.MiembroActivo != null)
                 <h2 style="margin-bottom:4px;">Mis Rutinas de Entrenamiento (@miembro.ObjetivoFitness)</h2>
                 <span class="muted">Dia actual: <strong>@_diaHoyTexto</strong> | Mostrando @(_verTodas ? "todas las rutinas" : "ultimas 5 rutinas asignadas") | El volumen por sesion es el tonelaje acumulado (Series x Reps x Carga).</span>
             </div>
-            <label><input type="checkbox" @bind="_verTodas" /> Ver historial completo</label>
+            <div class="actions-row">
+                <button class="btn btn-primary btn-sm" @onclick="() => _mostrarSolicitudMiembro = !_mostrarSolicitudMiembro">
+                    @(_mostrarSolicitudMiembro ? "Ocultar Solicitud" : "Indicar Objetivo a Entrenadores")
+                </button>
+                <label><input type="checkbox" @bind="_verTodas" /> Ver historial completo</label>
+            </div>
         </div>
         @if (!string.IsNullOrEmpty(_mensaje))
         {
@@ -271,28 +325,59 @@ else if (Sesion.MiembroActivo != null)
         }
     </div>
 
+    @if (_mostrarSolicitudMiembro)
+    {
+        <div class="card" style="border-left: 5px solid #2563eb;">
+            <h3>Indicar Mis Objetivos y Solicitar Rutina Personalizada</h3>
+            <p class="muted">Tus metas se enviaran con notificacion a todos los entrenadores (con prioridad a tu entrenador asignado si tienes uno) para que creen o ajusten tu plan.</p>
+            <div class="form-grid">
+                <div class="form-field">
+                    <label>Objetivo Deseado</label>
+                    <select @bind="_objetivoSolicitud">
+                        @foreach (var obj in FabricaEstrategiasRutina.ObtenerObjetivosDisponibles())
+                        {
+                            <option value="@obj">@obj</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-field"><label>Dias/Semana Deseados</label><input type="number" min="1" max="7" @bind="_frecuenciaSolicitud" /></div>
+                <div class="form-field"><label>Peso Meta (kg)</label><input type="number" step="0.5" min="30" max="250" @bind="_pesoMetaSolicitud" /></div>
+            </div>
+            <div class="form-field">
+                <label>Preferencias o indicaciones para los entrenadores</label>
+                <textarea rows="2" @bind="_notaSolicitud" placeholder="Ej. Enfoque en fuerza de piernas y abdomen, 4 dias por semana."></textarea>
+            </div>
+            <button class="btn btn-success" @onclick="EnviarSolicitudDesdeRutinas">Enviar Objetivo y Notificar a Entrenadores</button>
+        </div>
+    }
+
     <div class="grid-2">
         <div class="card">
             <h3>Lista de Rutinas (@rutinasMostradas.Count)</h3>
-            <table>
-                <thead><tr><th>Nombre</th><th>Dia</th><th>Objetivo</th><th>Tonelaje</th><th>Vence</th><th>Accion</th></tr></thead>
-                <tbody>
-                    @foreach (var r in rutinasMostradas)
-                    {
-                        var esSeleccionada = activa?.Id == r.Id;
-                        <tr style="@(esSeleccionada ? "background:#eff6ff; font-weight:600;" : "")">
-                            <td>@r.Nombre</td>
-                            <td>@r.DiaSemana</td>
-                            <td><span class="badge badge-blue">@r.Objetivo</span></td>
-                            <td>@r.VolumenTotalKg.ToString("N0") kg</td>
-                            <td>@r.FechaVencimiento</td>
-                            <td>
-                                <button class="btn @(esSeleccionada ? "btn-success" : "btn-primary") btn-sm" @onclick="() => SeleccionarRutina(r)">@(esSeleccionada ? "Activa" : "Ver")</button>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Nombre</th><th>Dia</th><th>Objetivo</th><th>Creada / Seguimiento</th><th>Vence</th><th>Accion</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in rutinasMostradas)
+                        {
+                            var esSeleccionada = activa?.Id == r.Id;
+                            <tr style="@(esSeleccionada ? "background:#eff6ff; font-weight:600;" : "")">
+                                <td>@r.Nombre<br /><span class="muted">@r.VolumenTotalKg.ToString("N0") kg</span></td>
+                                <td>@r.DiaSemana</td>
+                                <td><span class="badge badge-blue">@r.Objetivo</span></td>
+                                <td>
+                                    <strong>Creada:</strong> @(string.IsNullOrWhiteSpace(r.CreadaPorNombre) ? "Equipo Fit.CR" : r.CreadaPorNombre)<br />
+                                    <span class="muted">@(string.IsNullOrWhiteSpace(r.UltimoSeguimiento) ? "Sin actualizaciones" : r.UltimoSeguimiento)</span>
+                                </td>
+                                <td>@r.FechaVencimiento</td>
+                                <td>
+                                    <button class="btn @(esSeleccionada ? "btn-success" : "btn-primary") btn-sm" @onclick="() => SeleccionarRutina(r)">@(esSeleccionada ? "Activa" : "Ver")</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
 
             <h4 class="mt-3">Control de Aumentos de Carga</h4>
             <ul>
@@ -307,7 +392,7 @@ else if (Sesion.MiembroActivo != null)
             <h3>Detalle y Registro de Entrenamiento Real</h3>
             @if (activa != null)
             {
-                <p><strong>@activa.Nombre</strong> | Duracion sugerida: @activa.DuracionMinutos min | Tonelaje planificado: @activa.VolumenTotalKg.ToString("N0") kg</p>
+                <p><strong>@activa.Nombre</strong> | Creada por: @(string.IsNullOrWhiteSpace(activa.CreadaPorNombre) ? "Equipo Fit.CR" : activa.CreadaPorNombre) | Duracion: @activa.DuracionMinutos min</p>
                 <table>
                     <thead><tr><th>Ejercicio</th><th>Series</th><th>Reps</th><th>Carga real (kg)</th><th>Descanso</th><th>Tonelaje</th></tr></thead>
                     <tbody>
@@ -359,6 +444,13 @@ else if (Sesion.MiembroActivo != null)
     private string _diaHoyTexto = RutinaController.ObtenerNombreDiaEspanol(DateTime.Today);
     private DateTime _fechaRealConsulta = DateTime.Today;
     private string? _ultimoMiembroId;
+    private string _notaSeguimiento = string.Empty;
+
+    private bool _mostrarSolicitudMiembro;
+    private string _objetivoSolicitud = "Hipertrofia";
+    private int _frecuenciaSolicitud = 4;
+    private double _pesoMetaSolicitud = 70;
+    private string _notaSolicitud = string.Empty;
 
     private string? _claseEditandoId;
     private ClaseGrupal? _claseSeguimiento;
@@ -412,11 +504,39 @@ else if (Sesion.MiembroActivo != null)
         if (Sesion.MiembroActivo != null)
         {
             _nuevoObjetivo = Sesion.MiembroActivo.ObjetivoFitness;
+            _objetivoSolicitud = Sesion.MiembroActivo.ObjetivoFitness;
+            _frecuenciaSolicitud = Sesion.MiembroActivo.FrecuenciaSemanalObjetivo;
+            _pesoMetaSolicitud = Sesion.MiembroActivo.PesoObjetivoKg;
+            _notaSolicitud = Sesion.MiembroActivo.NotaObjetivoCliente;
             var rutinaHoy = RutinaController.ObtenerRutinaDelDia(Sesion.MiembroActivo, _fechaRealConsulta);
             if (rutinaHoy != null)
             {
                 SeleccionarRutina(rutinaHoy);
             }
+        }
+    }
+
+    private void AtenderSolicitud(string usuarioId)
+    {
+        Sesion.SeleccionarMiembro(usuarioId);
+        SincronizarMiembroActivo();
+        _exito = true;
+        _mensaje = $"Solicitud cargada para {Sesion.MiembroActivo?.NombreCompleto}. Puedes generar la rutina segun su objetivo '{_nuevoObjetivo}'.";
+    }
+
+    private void EnviarSolicitudDesdeRutinas()
+    {
+        if (Sesion.UsuarioAutenticado is not UsuarioBasico miembro) return;
+        (_exito, _mensaje) = UsuarioCtrl.SolicitarRutinaPersonalizada(
+            miembro,
+            _objetivoSolicitud,
+            _frecuenciaSolicitud,
+            _pesoMetaSolicitud,
+            _notaSolicitud);
+        if (_exito)
+        {
+            _mostrarSolicitudMiembro = false;
+            Sesion.RefrescarDatos();
         }
     }
 
@@ -519,11 +639,26 @@ else if (Sesion.MiembroActivo != null)
             Ejercicios = _ejerciciosBorrador
         };
 
-        (_exito, _mensaje) = RutinaCtrl.AgregarOActualizarRutina(Sesion.MiembroActivo, rutina);
+        (_exito, _mensaje) = RutinaCtrl.AgregarOActualizarRutina(Sesion.MiembroActivo, rutina, Sesion.UsuarioAutenticado);
         if (_exito)
         {
             _rutinaEditandoId = null;
             _ejerciciosBorrador = new List<Ejercicio>();
+            Sesion.RefrescarDatos();
+        }
+    }
+
+    private void GuardarSeguimientoRutina(string rutinaId)
+    {
+        if (Sesion.MiembroActivo == null) return;
+        (_exito, _mensaje) = RutinaCtrl.RegistrarSeguimientoRutina(
+            Sesion.MiembroActivo,
+            rutinaId,
+            _notaSeguimiento,
+            Sesion.UsuarioAutenticado);
+        if (_exito)
+        {
+            _notaSeguimiento = string.Empty;
             Sesion.RefrescarDatos();
         }
     }

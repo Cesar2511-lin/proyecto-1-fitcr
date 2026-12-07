@@ -14,6 +14,11 @@ public class Rutina
     public int DuracionMinutos { get; set; } = 60;
     public string FechaAsignacion { get; set; } = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     public string FechaVencimiento { get; set; } = DateTime.Today.AddDays(30).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    public string CreadaPorId { get; set; } = string.Empty;
+    public string CreadaPorNombre { get; set; } = string.Empty;
+    public string UltimaModificacionPorId { get; set; } = string.Empty;
+    public string UltimaModificacionPorNombre { get; set; } = string.Empty;
+    public string UltimoSeguimiento { get; set; } = string.Empty;
     public List<Ejercicio> Ejercicios { get; set; } = new();
 
     public double VolumenTotalKg => Ejercicios.Sum(e => e.VolumenLevantadoKg);

@@ -36,6 +36,29 @@ else if (Sesion.UsuarioAutenticado is UsuarioBasico miembro)
     </div>
 
     <div class="card">
+        <h3>Indicar Mis Objetivos y Solicitar Rutina Personalizada</h3>
+        <p class="muted">Envia tus objetivos y preferencias directamente a todos los entrenadores del gimnasio (con prioridad a tu entrenador asignado si tienes uno) para que te asignen una rutina a tu medida.</p>
+        <div class="form-grid">
+            <div class="form-field">
+                <label>Objetivo en el Gimnasio</label>
+                <select @bind="_objetivo">
+                    @foreach (var obj in FabricaEstrategiasRutina.ObtenerObjetivosDisponibles())
+                    {
+                        <option value="@obj">@obj</option>
+                    }
+                </select>
+            </div>
+            <div class="form-field"><label>Dias por Semana Deseados</label><input type="number" min="1" max="7" @bind="_frecuenciaMeta" /></div>
+            <div class="form-field"><label>Peso Meta (kg)</label><input type="number" step="0.5" min="30" max="250" @bind="_pesoMeta" /></div>
+        </div>
+        <div class="form-field">
+            <label>Indicaciones, enfoque muscular o lesiones para el entrenador</label>
+            <textarea rows="2" @bind="_notaObjetivoCliente" placeholder="Ej. Quiero fortalecer espalda y piernas, entreno en las tardes sin impacto fuerte en rodilla."></textarea>
+        </div>
+        <button class="btn btn-success" @onclick="EnviarObjetivoAEntrenadores">Enviar Objetivo y Notificar a Entrenadores</button>
+    </div>
+
+    <div class="card">
         <h3>Historial de Mediciones Fisicas</h3>
         <div class="table-wrap">
             <table>
@@ -304,6 +327,7 @@ else
     private double _musculoMeta = 38;
     private int _frecuenciaMeta = 4;
     private string _observaciones = string.Empty;
+    private string _notaObjetivoCliente = string.Empty;
 
     protected override void OnInitialized()
     {
@@ -351,6 +375,7 @@ else
         _grasaMeta = u.GrasaObjetivoPct;
         _musculoMeta = u.MusculoObjetivoPct;
         _frecuenciaMeta = u.FrecuenciaSemanalObjetivo;
+        _notaObjetivoCliente = u.NotaObjetivoCliente;
     }
 
     private void LimpiarEdicionAdmin()
@@ -389,6 +414,18 @@ else
             _nuevaClave = string.Empty;
             _confClave = string.Empty;
         }
+    }
+
+    private void EnviarObjetivoAEntrenadores()
+    {
+        if (Sesion.UsuarioAutenticado is not UsuarioBasico miembro) return;
+        (_exito, _mensaje) = UsuarioCtrl.SolicitarRutinaPersonalizada(
+            miembro,
+            _objetivo,
+            _frecuenciaMeta,
+            _pesoMeta,
+            _notaObjetivoCliente);
+        Sesion.RefrescarDatos();
     }
 
     private void GuardarDesdeAdmin()

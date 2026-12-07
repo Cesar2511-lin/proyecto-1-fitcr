@@ -203,6 +203,7 @@ public static class FitDatabaseSeeder
             }
 
             // 5 rutinas diferenciadas por dia y enfoque muscular
+            var responsableRutina = (Persona?)entAsignado ?? entGim1;
             for (int r = 0; r < enfoquesDia.Length; r++)
             {
                 var plan = enfoquesDia[r];
@@ -217,6 +218,11 @@ public static class FitDatabaseSeeder
                     FechaVencimiento = (i % 5 == 0 && r == 0)
                         ? DateTime.Today.AddDays(3).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                         : DateTime.Today.AddDays(25).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    CreadaPorId = responsableRutina.Id,
+                    CreadaPorNombre = responsableRutina.NombreCompleto,
+                    UltimaModificacionPorId = responsableRutina.Id,
+                    UltimaModificacionPorNombre = responsableRutina.NombreCompleto,
+                    UltimoSeguimiento = $"Asignacion inicial por {responsableRutina.NombreCompleto}",
                     Ejercicios = plan.Ejercicios.Select(e => new Ejercicio
                     {
                         Nombre = e.Nombre,
@@ -494,6 +500,13 @@ public static class FitDatabaseSeeder
             AsegurarColumnaSqlite(conn, db, "Facturas", "CodigoMedioPagoHacienda", "ALTER TABLE Facturas ADD COLUMN CodigoMedioPagoHacienda TEXT NOT NULL DEFAULT '06 - SINPE Movil';");
             AsegurarColumnaSqlite(conn, db, "Facturas", "Moneda", "ALTER TABLE Facturas ADD COLUMN Moneda TEXT NOT NULL DEFAULT 'CRC';");
             AsegurarColumnaSqlite(conn, db, "Entrenadores", "ImparteClasesGrupales", "ALTER TABLE Entrenadores ADD COLUMN ImparteClasesGrupales INTEGER NOT NULL DEFAULT 1;");
+            AsegurarColumnaSqlite(conn, db, "UsuariosBasicos", "NotaObjetivoCliente", "ALTER TABLE UsuariosBasicos ADD COLUMN NotaObjetivoCliente TEXT NOT NULL DEFAULT '';");
+            AsegurarColumnaSqlite(conn, db, "UsuariosBasicos", "SolicitudRutinaPendiente", "ALTER TABLE UsuariosBasicos ADD COLUMN SolicitudRutinaPendiente INTEGER NOT NULL DEFAULT 0;");
+            AsegurarColumnaSqlite(conn, db, "Rutinas", "CreadaPorId", "ALTER TABLE Rutinas ADD COLUMN CreadaPorId TEXT NOT NULL DEFAULT '';");
+            AsegurarColumnaSqlite(conn, db, "Rutinas", "CreadaPorNombre", "ALTER TABLE Rutinas ADD COLUMN CreadaPorNombre TEXT NOT NULL DEFAULT '';");
+            AsegurarColumnaSqlite(conn, db, "Rutinas", "UltimaModificacionPorId", "ALTER TABLE Rutinas ADD COLUMN UltimaModificacionPorId TEXT NOT NULL DEFAULT '';");
+            AsegurarColumnaSqlite(conn, db, "Rutinas", "UltimaModificacionPorNombre", "ALTER TABLE Rutinas ADD COLUMN UltimaModificacionPorNombre TEXT NOT NULL DEFAULT '';");
+            AsegurarColumnaSqlite(conn, db, "Rutinas", "UltimoSeguimiento", "ALTER TABLE Rutinas ADD COLUMN UltimoSeguimiento TEXT NOT NULL DEFAULT '';");
         }
         finally
         {
