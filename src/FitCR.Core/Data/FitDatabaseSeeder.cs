@@ -53,6 +53,9 @@ public static class FitDatabaseSeeder
         ("Silvia", "Barrantes Solano", "1-1999-0040", 32, 64.5, 1.66, "Adaptacion")
     ];
 
+    /// <summary>
+    /// Crea las tablas si no existen y carga los 40 miembros, entrenadores, administrador, clases y mensualidades iniciales.
+    /// </summary>
     public static void InicializarSiVacio(FitDbContext db)
     {
         db.Database.EnsureCreated();

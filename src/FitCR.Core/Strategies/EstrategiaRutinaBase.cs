@@ -16,6 +16,9 @@ public abstract class EstrategiaRutinaBase : IEstrategiaRutina
     protected abstract double FactorCargaSobrePeso { get; }
     protected abstract (string Nombre, double Multiplicador, int Calorias)[] EjerciciosPlantilla { get; }
 
+    /// <summary>
+    /// Construye una rutina personalizada usando los parametros de volumen e intensidad de la estrategia concreta.
+    /// </summary>
     public Rutina GenerarRutinaAdaptada(UsuarioBasico usuario, string diaSemana, string? nombrePersonalizado = null)
     {
         var pesoReferencia = Math.Max(40.0, usuario.PesoKg);

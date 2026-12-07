@@ -12,11 +12,17 @@ public class RutinaController
 {
     private readonly IFitRepository _repositorio;
 
+    /// <summary>
+    /// Inicializa el controlador de rutinas.
+    /// </summary>
     public RutinaController(IFitRepository? repositorio = null)
     {
         _repositorio = repositorio ?? FitDataService.Instancia;
     }
 
+    /// <summary>
+    /// Valida los ejercicios y agrega o actualiza una rutina asignada a un miembro.
+    /// </summary>
     public (bool EsValido, string Mensaje) AgregarOActualizarRutina(UsuarioBasico usuario, Rutina rutina)
     {
         if (string.IsNullOrWhiteSpace(rutina.Nombre))
@@ -81,6 +87,9 @@ public class RutinaController
             .ToList();
     }
 
+    /// <summary>
+    /// Elimina una rutina del miembro por su identificador.
+    /// </summary>
     public bool EliminarRutina(UsuarioBasico usuario, string rutinaId)
     {
         var eliminado = usuario.Rutinas.RemoveAll(r => r.Id == rutinaId) > 0;

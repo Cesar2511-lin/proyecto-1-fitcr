@@ -11,6 +11,9 @@ namespace FitCR.Data;
 /// </summary>
 public class FitDbContext : DbContext
 {
+    /// <summary>
+    /// Inicializa el contexto de Entity Framework Core con las opciones configuradas.
+    /// </summary>
     public FitDbContext(DbContextOptions<FitDbContext> options) : base(options)
     {
     }

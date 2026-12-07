@@ -3,15 +3,21 @@ using FitCR.Models;
 namespace FitCR.Controllers;
 
 /// <summary>
-/// Provee calculos, metricas por rango de fechas y reportes Top 10 para el panel principal y consola ejecutiva.
+/// Provee calculos estadisticos por rango de fechas, metricas globales y reportes Top 10.
 /// </summary>
 public class DashboardController
 {
+    /// <summary>
+    /// Calcula las metricas fisicas de un miembro para los ultimos 30 dias.
+    /// </summary>
     public MetricasDashboard CalcularMetricas(UsuarioBasico usuario)
     {
         return CalcularMetricasEnRango(usuario, DateTime.Today.AddDays(-30), DateTime.Today);
     }
 
+    /// <summary>
+    /// Calcula adherencia, tonelaje real levantado, calorias e IMC dentro del rango de fechas indicado.
+    /// </summary>
     public MetricasDashboard CalcularMetricasEnRango(UsuarioBasico usuario, DateTime fechaInicio, DateTime fechaFin)
     {
         var inicio = fechaInicio.Date;
@@ -50,6 +56,9 @@ public class DashboardController
         return m;
     }
 
+    /// <summary>
+    /// Consolida los indicadores globales del gimnasio para el panel del Administrador.
+    /// </summary>
     public MetricasGlobalesGimnasio CalcularMetricasGlobales(
         List<UsuarioBasico> usuarios,
         List<Entrenador> entrenadores,
@@ -81,7 +90,7 @@ public class DashboardController
     }
 
     /// <summary>
-    /// Obtiene los 10 miembros con mayor cantidad de visitas en el rango especificado (PBI 1.6.2).
+    /// Obtiene los 10 miembros con mayor cantidad de visitas dentro del rango de fechas especificado.
     /// </summary>
     public static (bool EsValido, string Mensaje, List<TopUsuarioReporte> Reporte) ObtenerTop10Visitantes(
         List<UsuarioBasico> usuarios,
@@ -104,7 +113,7 @@ public class DashboardController
     }
 
     /// <summary>
-    /// Obtiene los 10 miembros con menor asistencia / mayor ausentismo en el rango especificado (PBI 1.6.2).
+    /// Obtiene los 10 miembros con menor asistencia y mayor ausentismo en el rango especificado.
     /// </summary>
     public static (bool EsValido, string Mensaje, List<TopUsuarioReporte> Reporte) ObtenerTop10Ausentes(
         List<UsuarioBasico> usuarios,

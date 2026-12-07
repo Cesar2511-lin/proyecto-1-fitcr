@@ -15,11 +15,17 @@ public class PagoController
 
     private readonly IFitRepository _repositorio;
 
+    /// <summary>
+    /// Inicializa el controlador de pagos y facturacion.
+    /// </summary>
     public PagoController(IFitRepository? repositorio = null)
     {
         _repositorio = repositorio ?? FitDataService.Instancia;
     }
 
+    /// <summary>
+    /// Lista las mensualidades registradas, opcionalmente filtradas por miembro.
+    /// </summary>
     public List<PagoMensualidad> ListarPagos(string? usuarioId = null)
     {
         var pagos = _repositorio.ObtenerPagos();
@@ -28,6 +34,9 @@ public class PagoController
             : pagos.Where(p => p.UsuarioId == usuarioId).ToList();
     }
 
+    /// <summary>
+    /// Lista las facturas emitidas, opcionalmente filtradas por miembro.
+    /// </summary>
     public List<Factura> ListarFacturas(string? usuarioId = null)
     {
         var facturas = _repositorio.ObtenerFacturas();
@@ -36,6 +45,9 @@ public class PagoController
             : facturas.Where(f => f.UsuarioId == usuarioId).ToList();
     }
 
+    /// <summary>
+    /// Busca una factura por su identificador unico.
+    /// </summary>
     public Factura? ObtenerFacturaPorId(string facturaId)
     {
         return _repositorio.ObtenerFacturas().Find(f => f.Id == facturaId);

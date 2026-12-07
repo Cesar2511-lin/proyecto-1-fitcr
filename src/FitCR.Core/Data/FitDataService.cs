@@ -8,8 +8,14 @@ public sealed class FitDataService : FitEfRepository
 {
     private static FitDataService? _instancia;
 
+    /// <summary>
+    /// Obtiene la instancia unica compartida del servicio relacional.
+    /// </summary>
     public static FitDataService Instancia => _instancia ??= new FitDataService();
 
+    /// <summary>
+    /// Lee o actualiza la contraseña de la cuenta administrativa principal.
+    /// </summary>
     public string ContrasenaAdmin
     {
         get
@@ -28,6 +34,9 @@ public sealed class FitDataService : FitEfRepository
         }
     }
 
+    /// <summary>
+    /// Inicializa el servicio apuntando opcionalmente a una ruta personalizada de SQLite.
+    /// </summary>
     public FitDataService(string? rutaBaseDatos = null) : base(rutaBaseDatos)
     {
     }

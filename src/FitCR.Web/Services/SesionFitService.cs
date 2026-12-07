@@ -18,6 +18,9 @@ public class SesionFitService
 
     public event Action? OnCambioEstado;
 
+    /// <summary>
+    /// Inicializa el servicio de sesion con los controladores requeridos.
+    /// </summary>
     public SesionFitService(
         UsuarioController usuarioCtrl,
         GamificacionController gamificacionCtrl,
@@ -35,6 +38,9 @@ public class SesionFitService
     public bool EsEntrenadorGimnasio => UsuarioAutenticado is EntrenadorGimnasio;
     public bool EsMiembro => UsuarioAutenticado is UsuarioBasico;
 
+    /// <summary>
+    /// Autentica al usuario y verifica si requiere cambio obligatorio de contraseña en primer ingreso.
+    /// </summary>
     public (bool Exito, bool RequiereCambioClave, string Mensaje) IniciarSesion(string credencial, string contrasena)
     {
         var (exito, mensaje, persona) = _usuarioCtrl.Autenticar(credencial, contrasena);
@@ -54,6 +60,9 @@ public class SesionFitService
         return (true, false, mensaje);
     }
 
+    /// <summary>
+    /// Confirma la nueva contraseña del usuario pendiente en su primer inicio de sesion y habilita el acceso.
+    /// </summary>
     public (bool Exito, string Mensaje) CompletarCambioClavePrimerInicio(string nuevaClave, string confirmacion)
     {
         if (UsuarioPendienteCambioClave == null)
@@ -76,12 +85,18 @@ public class SesionFitService
         return (exito, mensaje);
     }
 
+    /// <summary>
+    /// Cancela el flujo de cambio de contraseña de primer ingreso y regresa al formulario de acceso.
+    /// </summary>
     public void CancelarCambioPrimerInicio()
     {
         UsuarioPendienteCambioClave = null;
         NotificarCambio();
     }
 
+    /// <summary>
+    /// Establece el miembro seleccionado en la vista superior de entrenadores y administradores.
+    /// </summary>
     public void SeleccionarMiembro(string? usuarioId)
     {
         if (string.IsNullOrWhiteSpace(usuarioId))
@@ -99,6 +114,9 @@ public class SesionFitService
         NotificarCambio();
     }
 
+    /// <summary>
+    /// Recarga desde la base de datos las entidades activas de la sesion actual.
+    /// </summary>
     public void RefrescarDatos()
     {
         if (UsuarioAutenticado is UsuarioBasico ub)
@@ -130,6 +148,9 @@ public class SesionFitService
         NotificarCambio();
     }
 
+    /// <summary>
+    /// Cierra la sesion activa y limpia el miembro seleccionado.
+    /// </summary>
     public void CerrarSesion()
     {
         UsuarioAutenticado = null;

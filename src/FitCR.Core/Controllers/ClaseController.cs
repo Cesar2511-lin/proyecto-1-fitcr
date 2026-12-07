@@ -5,22 +5,31 @@ using FitCR.Models;
 namespace FitCR.Controllers;
 
 /// <summary>
-/// Controlador para la administracion de clases grupales y aforo.
+/// Controlador para programar clases grupales, validar horarios y administrar inscripciones de aforo.
 /// </summary>
 public class ClaseController
 {
     private readonly IFitRepository _repositorio;
 
+    /// <summary>
+    /// Inicializa el controlador de clases con el repositorio especificado o el servicio compartido.
+    /// </summary>
     public ClaseController(IFitRepository? repositorio = null)
     {
         _repositorio = repositorio ?? FitDataService.Instancia;
     }
 
+    /// <summary>
+    /// Obtiene el listado completo de clases grupales registradas.
+    /// </summary>
     public List<ClaseGrupal> ListarClases()
     {
         return _repositorio.ObtenerClasesGrupales();
     }
 
+    /// <summary>
+    /// Valida permisos, rango horario y rutina asignada antes de guardar o actualizar una clase grupal.
+    /// </summary>
     public (bool Exito, string Mensaje) GuardarClase(ClaseGrupal clase, Persona? solicitante = null)
     {
         if (solicitante is Entrenador ent && !ent.PuedeProgramarClasesGrupales())
@@ -66,6 +75,9 @@ public class ClaseController
         return (true, $"Clase '{clase.Nombre}' programada correctamente para el {clase.Dia} ({clase.RangoHorario}).");
     }
 
+    /// <summary>
+    /// Inscribe a un usuario en una clase si hay cupo disponible y notifica al miembro y al instructor.
+    /// </summary>
     public (bool Exito, string Mensaje) InscribirUsuario(string claseId, string usuarioId)
     {
         var clase = _repositorio.ObtenerClasesGrupales().Find(c => c.Id == claseId);
@@ -91,7 +103,6 @@ public class ClaseController
             _repositorio.GuardarUsuario(usuario);
         }
 
-        // Notificar al entrenador de gimnasio asignado
         var instructor = _repositorio.ObtenerEntrenadores().Find(e => e.Id == clase.EntrenadorId);
         if (instructor != null)
         {
@@ -109,6 +120,9 @@ public class ClaseController
         return (true, "Inscripcion confirmada satisfactoriamente.");
     }
 
+    /// <summary>
+    /// Cancela la reserva de un usuario en una clase grupal y libera su cupo.
+    /// </summary>
     public (bool Exito, string Mensaje) CancelarInscripcion(string claseId, string usuarioId)
     {
         var clase = _repositorio.ObtenerClasesGrupales().Find(c => c.Id == claseId);

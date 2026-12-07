@@ -19,6 +19,7 @@ public class ClaseGrupal
     public int CuposDisponibles => Math.Max(0, CupoMaximo - Inscritos.Count);
     public bool HayCupo => CuposDisponibles > 0;
 
+    /// <summary>Registra a un usuario en la clase si existe cupo disponible.</summary>
     public bool InscribirUsuario(string usuarioId)
     {
         if (!HayCupo || Inscritos.Contains(usuarioId))
@@ -30,6 +31,7 @@ public class ClaseGrupal
         return true;
     }
 
+    /// <summary>Remueve a un usuario de la lista de inscritos de la clase.</summary>
     public bool CancelarInscripcion(string usuarioId)
     {
         return Inscritos.Remove(usuarioId);

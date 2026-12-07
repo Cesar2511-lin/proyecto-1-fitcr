@@ -14,6 +14,9 @@ public class FitEfRepository : IFitRepository
 
     public string RutaBaseDatos { get; }
 
+    /// <summary>
+    /// Inicializa el repositorio SQLite y ejecuta el sembrado inicial si la base esta vacia.
+    /// </summary>
     public FitEfRepository(string? rutaPersonalizada = null)
     {
         RutaBaseDatos = string.IsNullOrWhiteSpace(rutaPersonalizada)
@@ -39,6 +42,9 @@ public class FitEfRepository : IFitRepository
         CargarDatos();
     }
 
+    /// <summary>
+    /// Inicializa el repositorio utilizando opciones de DbContext inyectadas externamente.
+    /// </summary>
     public FitEfRepository(DbContextOptions<FitDbContext> options)
     {
         RutaBaseDatos = "CustomOptions";
@@ -48,6 +54,7 @@ public class FitEfRepository : IFitRepository
 
     private FitDbContext CrearContexto() => new(_options);
 
+    /// <inheritdoc/>
     public void CargarDatos()
     {
         lock (SyncLock)
@@ -57,6 +64,7 @@ public class FitEfRepository : IFitRepository
         }
     }
 
+    /// <inheritdoc/>
     public List<UsuarioBasico> ObtenerUsuarios()
     {
         using var db = CrearContexto();
@@ -72,6 +80,7 @@ public class FitEfRepository : IFitRepository
             .ToList();
     }
 
+    /// <inheritdoc/>
     public List<Entrenador> ObtenerEntrenadores()
     {
         using var db = CrearContexto();
@@ -82,6 +91,7 @@ public class FitEfRepository : IFitRepository
             .ToList();
     }
 
+    /// <inheritdoc/>
     public List<Administrador> ObtenerAdministradores()
     {
         using var db = CrearContexto();
@@ -91,6 +101,7 @@ public class FitEfRepository : IFitRepository
             .ToList();
     }
 
+    /// <inheritdoc/>
     public List<ClaseGrupal> ObtenerClasesGrupales()
     {
         using var db = CrearContexto();
@@ -110,18 +121,21 @@ public class FitEfRepository : IFitRepository
         return clases;
     }
 
+    /// <inheritdoc/>
     public List<PagoMensualidad> ObtenerPagos()
     {
         using var db = CrearContexto();
         return db.PagosMensualidad.AsNoTracking().OrderBy(p => p.FechaVencimiento).ToList();
     }
 
+    /// <inheritdoc/>
     public List<Factura> ObtenerFacturas()
     {
         using var db = CrearContexto();
         return db.Facturas.AsNoTracking().OrderByDescending(f => f.FechaEmision).ToList();
     }
 
+    /// <inheritdoc/>
     public void GuardarUsuario(UsuarioBasico usuario)
     {
         lock (SyncLock)
@@ -179,6 +193,7 @@ public class FitEfRepository : IFitRepository
         }
     }
 
+    /// <inheritdoc/>
     public void EliminarUsuario(string usuarioId)
     {
         lock (SyncLock)
@@ -195,6 +210,7 @@ public class FitEfRepository : IFitRepository
         }
     }
 
+    /// <inheritdoc/>
     public void GuardarEntrenador(Entrenador entrenador)
     {
         lock (SyncLock)
@@ -237,6 +253,7 @@ public class FitEfRepository : IFitRepository
         }
     }
 
+    /// <inheritdoc/>
     public void GuardarAdministrador(Administrador administrador)
     {
         lock (SyncLock)
@@ -255,6 +272,7 @@ public class FitEfRepository : IFitRepository
         }
     }
 
+    /// <inheritdoc/>
     public void GuardarClase(ClaseGrupal clase)
     {
         lock (SyncLock)
@@ -287,6 +305,7 @@ public class FitEfRepository : IFitRepository
         }
     }
 
+    /// <inheritdoc/>
     public void GuardarPago(PagoMensualidad pago)
     {
         lock (SyncLock)
@@ -305,6 +324,7 @@ public class FitEfRepository : IFitRepository
         }
     }
 
+    /// <inheritdoc/>
     public void GuardarFactura(Factura factura)
     {
         lock (SyncLock)

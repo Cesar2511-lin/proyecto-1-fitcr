@@ -11,6 +11,9 @@ public class GamificacionController
 {
     private readonly IFitRepository _repositorio;
 
+    /// <summary>
+    /// Inicializa el controlador de gamificacion con el repositorio indicado.
+    /// </summary>
     public GamificacionController(IFitRepository? repositorio = null)
     {
         _repositorio = repositorio ?? FitDataService.Instancia;

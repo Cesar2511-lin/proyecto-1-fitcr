@@ -5,17 +5,23 @@ using FitCR.Models;
 namespace FitCR.Controllers;
 
 /// <summary>
-/// Controlador para la gestion, autenticacion, metas fisicas y notificaciones de usuarios.
+/// Controlador para la gestion, autenticacion, metas fisicas y notificaciones de usuarios y entrenadores.
 /// </summary>
 public class UsuarioController
 {
     private readonly IFitRepository _repositorio;
 
+    /// <summary>
+    /// Inicializa el controlador de usuarios con el repositorio especificado.
+    /// </summary>
     public UsuarioController(IFitRepository? repositorio = null)
     {
         _repositorio = repositorio ?? FitDataService.Instancia;
     }
 
+    /// <summary>
+    /// Obtiene los miembros registrados aplicando un filtro opcional por nombre, cedula o correo.
+    /// </summary>
     public List<UsuarioBasico> ListarUsuarios(string filtro = "")
     {
         var todos = _repositorio.ObtenerUsuarios();
@@ -31,6 +37,9 @@ public class UsuarioController
             u.Correo.ToLower(CultureInfo.InvariantCulture).Contains(f)).ToList();
     }
 
+    /// <summary>
+    /// Lista los miembros visibles para un entrenador segun su tipo y ambito seleccionado.
+    /// </summary>
     public List<UsuarioBasico> ListarMiembrosParaEntrenador(Entrenador entrenador, bool soloAsignados, string filtro = "")
     {
         var baseLista = ListarUsuarios(filtro);
@@ -44,17 +53,22 @@ public class UsuarioController
             return baseLista.Where(u => u.EntrenadorAsignadoId == entrenador.Id).ToList();
         }
 
-        // Entrenador de gimnasio atiende en sala principalmente a usuarios sin entrenador personal asignado o asignados a el
         return baseLista.Where(u =>
             string.IsNullOrWhiteSpace(u.EntrenadorAsignadoId) ||
             u.EntrenadorAsignadoId == entrenador.Id).ToList();
     }
 
+    /// <summary>
+    /// Obtiene el listado completo de entrenadores personales y de gimnasio.
+    /// </summary>
     public List<Entrenador> ListarEntrenadores()
     {
         return _repositorio.ObtenerEntrenadores();
     }
 
+    /// <summary>
+    /// Verifica que la contraseña tenga longitud minima segura y coincida con su confirmacion.
+    /// </summary>
     public static (bool EsValida, string Mensaje) ValidarContrasenaYConfirmacion(string contrasena, string confirmacion)
     {
         if (string.IsNullOrWhiteSpace(contrasena) || contrasena.Length < 6)
@@ -70,6 +84,9 @@ public class UsuarioController
         return (true, string.Empty);
     }
 
+    /// <summary>
+    /// Actualiza la contraseña de una persona validando confirmacion y limpiando la bandera de primer ingreso.
+    /// </summary>
     public (bool Exito, string Mensaje) CambiarContrasenaConConfirmacion(
         Persona persona,
         string nuevaContrasena,
@@ -195,10 +212,19 @@ public class UsuarioController
         return (false, "Usuario no encontrado.");
     }
 
+    /// <summary>
+    /// Desactiva la cuenta de un miembro impidiendo su ingreso al sistema.
+    /// </summary>
     public (bool Exito, string Mensaje) DesactivarUsuario(string usuarioId) => CambiarEstadoUsuario(usuarioId, "Inactivo");
 
+    /// <summary>
+    /// Reactiva la cuenta de un miembro para permitir su acceso normal.
+    /// </summary>
     public (bool Exito, string Mensaje) ActivarUsuario(string usuarioId) => CambiarEstadoUsuario(usuarioId, "Activo");
 
+    /// <summary>
+    /// Valida y guarda un entrenador personal o de gimnasio en la base de datos.
+    /// </summary>
     public (bool EsValido, string Mensaje) GuardarEntrenador(Entrenador entrenador)
     {
         if (string.IsNullOrWhiteSpace(entrenador.Nombre) || string.IsNullOrWhiteSpace(entrenador.Apellidos))
@@ -216,6 +242,9 @@ public class UsuarioController
         return (true, $"Entrenador '{entrenador.NombreCompleto}' guardado correctamente.");
     }
 
+    /// <summary>
+    /// Cambia el estado operativo (Activo/Inactivo) de un entrenador.
+    /// </summary>
     public (bool Exito, string Mensaje) CambiarEstadoEntrenador(string entrenadorId, string nuevoEstado)
     {
         var ent = _repositorio.ObtenerEntrenadores().Find(e => e.Id == entrenadorId);
@@ -229,6 +258,9 @@ public class UsuarioController
         return (true, $"El estado del entrenador '{ent.NombreCompleto}' ahora es '{nuevoEstado}'.");
     }
 
+    /// <summary>
+    /// Asigna un entrenador personal a un miembro y sincroniza su cartera de clientes.
+    /// </summary>
     public (bool Exito, string Mensaje) AsignarEntrenadorAUsuario(string usuarioId, string? entrenadorId)
     {
         var usuario = _repositorio.ObtenerUsuarios().Find(u => u.Id == usuarioId);
@@ -253,6 +285,9 @@ public class UsuarioController
         return (true, $"Entrenador asignado correctamente a {usuario.NombreCompleto}.");
     }
 
+    /// <summary>
+    /// Valida los datos obligatorios y biometria de un miembro antes de persistirlo.
+    /// </summary>
     public (bool EsValido, string Mensaje) ValidarYGuardarUsuario(UsuarioBasico usuario)
     {
         if (string.IsNullOrWhiteSpace(usuario.Nombre))
@@ -285,7 +320,6 @@ public class UsuarioController
             usuario.FechaRegistro = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
-        // Sincronizar lista de clientes asignados en EntrenadorPersonal si aplica
         if (!string.IsNullOrWhiteSpace(usuario.EntrenadorAsignadoId))
         {
             var ent = _repositorio.ObtenerEntrenadores().Find(e => e.Id == usuario.EntrenadorAsignadoId);
@@ -300,6 +334,9 @@ public class UsuarioController
         return (true, "Usuario guardado exitosamente.");
     }
 
+    /// <summary>
+    /// Actualiza mediciones antropometricas y adapta metas objetivo segun permisos del entrenador.
+    /// </summary>
     public (bool Exito, string Mensaje) ActualizarMetasYMedicion(
         UsuarioBasico usuario,
         Entrenador entrenador,
@@ -358,6 +395,9 @@ public class UsuarioController
         return (true, "Metricas, objetivos y medicion historica actualizados correctamente.");
     }
 
+    /// <summary>
+    /// Marca una notificacion como leida y persiste el cambio en el repositorio.
+    /// </summary>
     public (bool Exito, string Mensaje) MarcarNotificacionLeida(Persona persona, string notificacionId)
     {
         var lista = ObtenerListaNotificaciones(persona);
@@ -372,6 +412,9 @@ public class UsuarioController
         return (true, "Notificacion marcada como leida.");
     }
 
+    /// <summary>
+    /// Elimina una notificacion especifica de la bandeja de un usuario o entrenador.
+    /// </summary>
     public (bool Exito, string Mensaje) EliminarNotificacion(Persona persona, string notificacionId)
     {
         var lista = ObtenerListaNotificaciones(persona);
@@ -386,6 +429,9 @@ public class UsuarioController
         return (true, "Notificacion eliminada correctamente.");
     }
 
+    /// <summary>
+    /// Elimina en bloque todas las notificaciones previamente marcadas como leidas.
+    /// </summary>
     public int EliminarNotificacionesLeidas(Persona persona)
     {
         var lista = ObtenerListaNotificaciones(persona);
@@ -397,6 +443,9 @@ public class UsuarioController
         return eliminadas;
     }
 
+    /// <summary>
+    /// Elimina fisicamente un miembro por su identificador.
+    /// </summary>
     public bool EliminarUsuario(string usuarioId)
     {
         if (string.IsNullOrWhiteSpace(usuarioId)) return false;
@@ -404,6 +453,9 @@ public class UsuarioController
         return true;
     }
 
+    /// <summary>
+    /// Cambia el estado de la membresia de un usuario (Activo, Inactivo o Bloqueado).
+    /// </summary>
     public (bool Exito, string Mensaje) CambiarEstadoUsuario(string usuarioId, string nuevoEstado)
     {
         var usuario = _repositorio.ObtenerUsuarios().Find(u => u.Id == usuarioId);
@@ -417,6 +469,9 @@ public class UsuarioController
         return (true, $"El estado del miembro '{usuario.NombreCompleto}' ahora es '{nuevoEstado}'.");
     }
 
+    /// <summary>
+    /// Reasigna el rol de acceso de un miembro registrado.
+    /// </summary>
     public (bool Exito, string Mensaje) CambiarRolUsuario(string usuarioId, string nuevoRol)
     {
         var usuario = _repositorio.ObtenerUsuarios().Find(u => u.Id == usuarioId);

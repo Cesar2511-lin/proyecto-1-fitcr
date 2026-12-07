@@ -14,8 +14,14 @@ public static class FabricaEstrategiasRutina
         ["Adaptacion"] = new EstrategiaAdaptacion()
     };
 
+    /// <summary>
+    /// Retorna la lista de objetivos fitness soportados para adaptar rutinas.
+    /// </summary>
     public static IReadOnlyCollection<string> ObtenerObjetivosDisponibles() => Estrategias.Keys.ToList();
 
+    /// <summary>
+    /// Obtiene la estrategia concreta correspondiente al objetivo indicado (por defecto Adaptacion).
+    /// </summary>
     public static IEstrategiaRutina ObtenerEstrategia(string? objetivo)
     {
         if (!string.IsNullOrWhiteSpace(objetivo) && Estrategias.TryGetValue(objetivo.Trim(), out var estrategia))

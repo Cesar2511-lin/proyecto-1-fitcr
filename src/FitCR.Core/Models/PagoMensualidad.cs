@@ -27,6 +27,7 @@ public class PagoMensualidad
 
     public int DiasParaVencimiento => (FechaVencimientoParsed.Date - DateTime.Today).Days;
 
+    /// <summary>Determina si la mensualidad esta pendiente o vencida dentro de la ventana de alerta.</summary>
     public bool RequiereAvisoCobro(int diasAnticipacion = 5)
     {
         return !string.Equals(Estado, "Pagado", StringComparison.OrdinalIgnoreCase) &&

@@ -7,6 +7,9 @@ namespace FitCR.Strategies;
 /// </summary>
 public interface IEstrategiaRutina
 {
+    /// <summary>Nombre descriptivo del objetivo fisico que representa la estrategia.</summary>
     string NombreObjetivo { get; }
+
+    /// <summary>Genera una rutina con ejercicios, series, repeticiones y cargas adaptadas al usuario.</summary>
     Rutina GenerarRutinaAdaptada(UsuarioBasico usuario, string diaSemana, string? nombrePersonalizado = null);
 }
