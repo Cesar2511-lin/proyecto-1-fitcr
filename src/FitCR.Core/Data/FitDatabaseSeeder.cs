@@ -500,6 +500,14 @@ public static class FitDatabaseSeeder
             AsegurarColumnaSqlite(conn, db, "Facturas", "CodigoMedioPagoHacienda", "ALTER TABLE Facturas ADD COLUMN CodigoMedioPagoHacienda TEXT NOT NULL DEFAULT '06 - SINPE Movil';");
             AsegurarColumnaSqlite(conn, db, "Facturas", "Moneda", "ALTER TABLE Facturas ADD COLUMN Moneda TEXT NOT NULL DEFAULT 'CRC';");
             AsegurarColumnaSqlite(conn, db, "Entrenadores", "ImparteClasesGrupales", "ALTER TABLE Entrenadores ADD COLUMN ImparteClasesGrupales INTEGER NOT NULL DEFAULT 1;");
+            AsegurarColumnaSqlite(conn, db, "Entrenadores", "AceptaNuevosMiembros", "ALTER TABLE Entrenadores ADD COLUMN AceptaNuevosMiembros INTEGER NOT NULL DEFAULT 1;");
+            AsegurarColumnaSqlite(conn, db, "Entrenadores", "AceptaRutinasPersonalizadas", "ALTER TABLE Entrenadores ADD COLUMN AceptaRutinasPersonalizadas INTEGER NOT NULL DEFAULT 1;");
+            AsegurarColumnaSqlite(conn, db, "Entrenadores", "HoraEntradaTrabajo", "ALTER TABLE Entrenadores ADD COLUMN HoraEntradaTrabajo TEXT NOT NULL DEFAULT '06:00';");
+            AsegurarColumnaSqlite(conn, db, "Entrenadores", "HoraSalidaTrabajo", "ALTER TABLE Entrenadores ADD COLUMN HoraSalidaTrabajo TEXT NOT NULL DEFAULT '21:00';");
+            AsegurarColumnaSqlite(conn, db, "Entrenadores", "DiasLaborales", "ALTER TABLE Entrenadores ADD COLUMN DiasLaborales TEXT NOT NULL DEFAULT 'Lunes,Martes,Miercoles,Jueves,Viernes,Sabado';");
+            AsegurarColumnaSqlite(conn, db, "UsuariosBasicos", "HorarioPreferidoEntreno", "ALTER TABLE UsuariosBasicos ADD COLUMN HorarioPreferidoEntreno TEXT NOT NULL DEFAULT '07:00 - 08:00';");
+            AsegurarColumnaSqlite(conn, db, "Rutinas", "HoraInicio", "ALTER TABLE Rutinas ADD COLUMN HoraInicio TEXT NOT NULL DEFAULT '07:00';");
+            AsegurarColumnaSqlite(conn, db, "Rutinas", "HoraFin", "ALTER TABLE Rutinas ADD COLUMN HoraFin TEXT NOT NULL DEFAULT '08:00';");
             AsegurarColumnaSqlite(conn, db, "UsuariosBasicos", "NotaObjetivoCliente", "ALTER TABLE UsuariosBasicos ADD COLUMN NotaObjetivoCliente TEXT NOT NULL DEFAULT '';");
             AsegurarColumnaSqlite(conn, db, "UsuariosBasicos", "SolicitudRutinaPendiente", "ALTER TABLE UsuariosBasicos ADD COLUMN SolicitudRutinaPendiente INTEGER NOT NULL DEFAULT 0;");
             AsegurarColumnaSqlite(conn, db, "UsuariosBasicos", "EntrenadorSolicitudId", "ALTER TABLE UsuariosBasicos ADD COLUMN EntrenadorSolicitudId TEXT;");

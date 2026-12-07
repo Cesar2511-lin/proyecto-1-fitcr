@@ -21,6 +21,7 @@ public class UsuarioBasico : Persona
     public double MusculoObjetivoPct { get; set; } = 38.0;
     public int FrecuenciaSemanalObjetivo { get; set; } = 4;
     public string NotaObjetivoCliente { get; set; } = string.Empty;
+    public string HorarioPreferidoEntreno { get; set; } = "07:00 - 08:00";
     public bool SolicitudRutinaPendiente { get; set; }
     public string? EntrenadorSolicitudId { get; set; }
 

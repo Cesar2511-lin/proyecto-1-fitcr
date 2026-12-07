@@ -138,11 +138,31 @@ else
                     <select @bind="_entrenadorClaseId">
                         @foreach (var entOpt in instructoresHabilitados)
                         {
-                            <option value="@entOpt.Id">@entOpt.NombreCompleto (@entOpt.Especialidad)</option>
+                            <option value="@entOpt.Id">@entOpt.NombreCompleto (@entOpt.HoraEntradaTrabajo - @entOpt.HoraSalidaTrabajo)</option>
                         }
                     </select>
                 </div>
-                <button class="btn btn-success mt-2" @onclick="CrearClase">Guardar Clase y Rutina</button>
+                @{
+                    var borradorClase = ConstruirBorradorClase();
+                    var advertenciasHorario = ClaseCtrl.VerificarConflictosHorario(borradorClase);
+                }
+                @if (advertenciasHorario.Count > 0)
+                {
+                    <div class="alert alert-error mt-2">
+                        <strong>Advertencias de Horario / Choques Detectados:</strong>
+                        <ul style="margin:6px 0 0 18px;">
+                            @foreach (var adv in advertenciasHorario)
+                            {
+                                <li>@adv</li>
+                            }
+                        </ul>
+                        <label class="actions-row mt-2" style="cursor:pointer;">
+                            <input type="checkbox" @bind="_confirmarConflictos" />
+                            <span>Confirmo que revise estos choques de horario y deseo guardar la clase de todas formas.</span>
+                        </label>
+                    </div>
+                }
+                <button class="btn btn-success mt-2" disabled="@(advertenciasHorario.Count > 0 && !_confirmarConflictos)" @onclick="CrearClase">Guardar Clase y Rutina</button>
             </div>
         }
     </div>
@@ -161,6 +181,7 @@ else
     private string _rutinaClase = "10 min movilidad articular | 40 min coreografia cardiovascular continua | 10 min estiramiento y vuelta a la calma.";
     private int _cupoMaximo = 20;
     private string _entrenadorClaseId = string.Empty;
+    private bool _confirmarConflictos;
 
     protected override void OnInitialized()
     {
@@ -209,13 +230,13 @@ else
         _clasePreview = ClaseCtrl.ListarClases().Find(c => c.Id == claseId);
     }
 
-    private void CrearClase()
+    private ClaseGrupal ConstruirBorradorClase()
     {
         var existentes = _claseEditandoId != null
             ? ClaseCtrl.ListarClases().Find(c => c.Id == _claseEditandoId)?.Inscritos.ToList() ?? new List<string>()
             : new List<string>();
 
-        var clase = new ClaseGrupal
+        return new ClaseGrupal
         {
             Id = _claseEditandoId ?? string.Empty,
             Nombre = _nombreClase.Trim(),
@@ -227,10 +248,16 @@ else
             EntrenadorId = _entrenadorClaseId,
             Inscritos = existentes
         };
-        (_exito, _mensaje) = ClaseCtrl.GuardarClase(clase, Sesion.UsuarioAutenticado);
+    }
+
+    private void CrearClase()
+    {
+        var clase = ConstruirBorradorClase();
+        (_exito, _mensaje) = ClaseCtrl.GuardarClase(clase, Sesion.UsuarioAutenticado, _confirmarConflictos);
         if (_exito)
         {
             _claseEditandoId = null;
+            _confirmarConflictos = false;
             _clasePreview = clase;
         }
         Sesion.RefrescarDatos();

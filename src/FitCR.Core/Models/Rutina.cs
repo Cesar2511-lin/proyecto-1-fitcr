@@ -10,6 +10,8 @@ public class Rutina
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Nombre { get; set; } = string.Empty;
     public string DiaSemana { get; set; } = "Lunes";
+    public string HoraInicio { get; set; } = "07:00";
+    public string HoraFin { get; set; } = "08:00";
     public string Objetivo { get; set; } = "Adaptacion";
     public int DuracionMinutos { get; set; } = 60;
     public string FechaAsignacion { get; set; } = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

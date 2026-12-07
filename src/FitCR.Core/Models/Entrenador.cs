@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace FitCR.Models;
 
 /// <summary>
@@ -6,8 +8,59 @@ namespace FitCR.Models;
 public abstract class Entrenador : Persona
 {
     public string Especialidad { get; set; } = string.Empty;
+    public bool AceptaNuevosMiembros { get; set; } = true;
+    public bool AceptaRutinasPersonalizadas { get; set; } = true;
+    public string HoraEntradaTrabajo { get; set; } = "06:00";
+    public string HoraSalidaTrabajo { get; set; } = "21:00";
+    public string DiasLaborales { get; set; } = "Lunes,Martes,Miercoles,Jueves,Viernes,Sabado";
     public List<string> Certificaciones { get; set; } = new();
     public List<Notificacion> Notificaciones { get; set; } = new();
+
+    /// <summary>Describe si el entrenador acepta actualmente nuevos clientes asignados y solicitudes de rutinas.</summary>
+    public string ObtenerDisponibilidadTexto()
+    {
+        var estadoClientes = AceptaNuevosMiembros ? "Acepta nuevos usuarios" : "Sin cupo para nuevos usuarios";
+        var estadoRutinas = AceptaRutinasPersonalizadas ? "Acepta rutinas personalizadas" : "No recibe rutinas personalizadas";
+        return $"{estadoClientes} | {estadoRutinas} | Turno: {HoraEntradaTrabajo}-{HoraSalidaTrabajo}";
+    }
+
+    /// <summary>
+    /// Verifica si el dia y rango horario solicitado se ubica dentro de la jornada laboral configurada del entrenador.
+    /// </summary>
+    public bool TrabajaEnHorario(string dia, string horaInicio, string horaFin)
+    {
+        var dias = DiasLaborales.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (!Array.Exists(dias, d => string.Equals(d, dia.Trim(), StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        if (!TimeSpan.TryParseExact(HoraEntradaTrabajo, @"hh\:mm", CultureInfo.InvariantCulture, out var ent) ||
+            !TimeSpan.TryParseExact(HoraSalidaTrabajo, @"hh\:mm", CultureInfo.InvariantCulture, out var sal) ||
+            !TimeSpan.TryParseExact(horaInicio, @"hh\:mm", CultureInfo.InvariantCulture, out var ini) ||
+            !TimeSpan.TryParseExact(horaFin, @"hh\:mm", CultureInfo.InvariantCulture, out var fin))
+        {
+            return false;
+        }
+
+        return ini >= ent && fin <= sal && fin > ini;
+    }
+
+    /// <summary>
+    /// Determina si dos rangos horarios (HH:mm) se traslapan entre si.
+    /// </summary>
+    public static bool HorariosSeSolapan(string ini1Str, string fin1Str, string ini2Str, string fin2Str)
+    {
+        if (!TimeSpan.TryParseExact(ini1Str, @"hh\:mm", CultureInfo.InvariantCulture, out var ini1) ||
+            !TimeSpan.TryParseExact(fin1Str, @"hh\:mm", CultureInfo.InvariantCulture, out var fin1) ||
+            !TimeSpan.TryParseExact(ini2Str, @"hh\:mm", CultureInfo.InvariantCulture, out var ini2) ||
+            !TimeSpan.TryParseExact(fin2Str, @"hh\:mm", CultureInfo.InvariantCulture, out var fin2))
+        {
+            return false;
+        }
+
+        return ini1 < fin2 && ini2 < fin1;
+    }
 
     /// <summary>Describe el rol y alcance operativo del tipo de entrenador.</summary>
     public abstract string ObtenerDescripcionRol();

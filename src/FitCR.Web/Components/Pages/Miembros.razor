@@ -49,7 +49,10 @@ else if (Sesion.UsuarioAutenticado is UsuarioBasico miembro)
                     <option value="">-- Sin entrenador asignado (Entrenamiento en Sala) --</option>
                     @foreach (var entOpt in entrenadoresActivos)
                     {
-                        <option value="@entOpt.Id">@entOpt.NombreCompleto (@entOpt.Rol - @entOpt.Especialidad)</option>
+                        var bloqueadoNuevo = !entOpt.AceptaNuevosMiembros && entOpt.Id != miembro.EntrenadorAsignadoId;
+                        <option value="@entOpt.Id" disabled="@bloqueadoNuevo">
+                            @entOpt.NombreCompleto (@entOpt.Rol) — @(entOpt.AceptaNuevosMiembros ? "Acepta nuevos" : "Sin cupo nuevo")
+                        </option>
                     }
                 </select>
                 <button class="btn btn-secondary btn-sm" @onclick="CambiarEntrenadorPropio">Cambiar Entrenador</button>
@@ -89,7 +92,9 @@ else if (Sesion.UsuarioAutenticado is UsuarioBasico miembro)
                     <select @bind="_entrenadorDestinoId">
                         @foreach (var entOpt in entrenadoresActivos)
                         {
-                            <option value="@entOpt.Id">@entOpt.NombreCompleto (@entOpt.Especialidad)</option>
+                            <option value="@entOpt.Id" disabled="@(!entOpt.AceptaRutinasPersonalizadas)">
+                                @entOpt.NombreCompleto — @(entOpt.AceptaRutinasPersonalizadas ? "Acepta rutinas" : "No recibe rutinas")
+                            </option>
                         }
                     </select>
                 </div>
@@ -105,6 +110,7 @@ else if (Sesion.UsuarioAutenticado is UsuarioBasico miembro)
             </div>
             <div class="form-field"><label>Dias por Semana Deseados</label><input type="number" min="1" max="7" @bind="_frecuenciaMeta" /></div>
             <div class="form-field"><label>Peso Meta (kg)</label><input type="number" step="0.5" min="30" max="250" @bind="_pesoMeta" /></div>
+            <div class="form-field"><label>Horario Preferido (HH:mm - HH:mm)</label><input @bind="_horarioPreferido" placeholder="07:00 - 08:00" /></div>
         </div>
         <div class="form-field">
             <label>Comentarios, indicaciones, enfoque muscular o lesiones para el entrenador</label>
@@ -163,6 +169,17 @@ else
         {
             <div class="alert @(_exito ? "alert-success" : "alert-error") mt-2">@_mensaje</div>
         }
+        @if (Sesion.UsuarioAutenticado is Entrenador entActualEstado)
+        {
+            <div class="form-grid mt-2" style="padding-top:10px; border-top:1px solid #e2e8f0;">
+                <label class="actions-row"><input type="checkbox" @bind="entActualEstado.AceptaNuevosMiembros" /> Acepto nuevos usuarios</label>
+                <label class="actions-row"><input type="checkbox" @bind="entActualEstado.AceptaRutinasPersonalizadas" /> Acepto rutinas personalizadas</label>
+                <div class="form-field"><label>Entrada</label><input @bind="entActualEstado.HoraEntradaTrabajo" style="width:90px" /></div>
+                <div class="form-field"><label>Salida</label><input @bind="entActualEstado.HoraSalidaTrabajo" style="width:90px" /></div>
+                <div class="form-field"><label>Dias</label><input @bind="entActualEstado.DiasLaborales" /></div>
+            </div>
+            <button class="btn btn-success btn-sm mt-2" @onclick="() => GuardarDisponibilidadPropia(entActualEstado)">Guardar Disponibilidad y Horario</button>
+        }
     </div>
 
     @if (Sesion.EsAdministrador && _adminModoEntrenadores)
@@ -180,7 +197,7 @@ else
                                     <td>@ent.NombreCompleto</td>
                                     <td>@ent.Cedula</td>
                                     <td>@ent.Rol</td>
-                                    <td>@ent.ObtenerResumenOperativo()</td>
+                                    <td>@ent.ObtenerResumenOperativo()<br /><span class="muted">@ent.ObtenerDisponibilidadTexto()</span></td>
                                     <td><span class="badge @(ent.Estado == "Activo" ? "badge-green" : "badge-red")">@ent.Estado</span></td>
                                     <td class="actions-row">
                                         <button class="btn btn-warning btn-sm" @onclick="() => ResetearClaveEntrenador(ent.Id)">Reset Clave</button>
@@ -389,6 +406,7 @@ else
     private int _frecuenciaMeta = 4;
     private string _observaciones = string.Empty;
     private string _notaObjetivoCliente = string.Empty;
+    private string _horarioPreferido = "07:00 - 08:00";
     private string _modoEnvioSolicitud = "Global";
     private string _entrenadorDestinoId = string.Empty;
     private bool _confirmoEnvioObjetivo;
@@ -440,6 +458,7 @@ else
         _musculoMeta = u.MusculoObjetivoPct;
         _frecuenciaMeta = u.FrecuenciaSemanalObjetivo;
         _notaObjetivoCliente = u.NotaObjetivoCliente;
+        _horarioPreferido = u.HorarioPreferidoEntreno;
         _entrenadorDestinoId = !string.IsNullOrWhiteSpace(u.EntrenadorAsignadoId)
             ? u.EntrenadorAsignadoId
             : (UsuarioCtrl.ListarEntrenadores().FirstOrDefault(e => e.Estado == "Activo")?.Id ?? string.Empty);
@@ -494,6 +513,18 @@ else
         Sesion.RefrescarDatos();
     }
 
+    private void GuardarDisponibilidadPropia(Entrenador ent)
+    {
+        (_exito, _mensaje) = UsuarioCtrl.ActualizarDisponibilidadEntrenador(
+            ent,
+            ent.AceptaNuevosMiembros,
+            ent.AceptaRutinasPersonalizadas,
+            ent.HoraEntradaTrabajo,
+            ent.HoraSalidaTrabajo,
+            ent.DiasLaborales);
+        Sesion.RefrescarDatos();
+    }
+
     private void EnviarObjetivoAEntrenadores()
     {
         if (Sesion.UsuarioAutenticado is not UsuarioBasico miembro) return;
@@ -504,7 +535,8 @@ else
             _frecuenciaMeta,
             _pesoMeta,
             _notaObjetivoCliente,
-            destino);
+            destino,
+            _horarioPreferido);
         if (_exito)
         {
             _confirmoEnvioObjetivo = false;

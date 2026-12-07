@@ -36,6 +36,37 @@ public class ClaseControllerYDataTests
         Assert.False(ctrl.InscribirUsuario("C-1", "U2").Exito);
         Assert.True(ctrl.CancelarInscripcion("C-1", "U1").Exito);
         Assert.False(ctrl.CancelarInscripcion("C-1", "U1").Exito);
+
+        // Deteccion de choques con turno laboral, otra clase y rutina personalizada con horario
+        entGim.HoraEntradaTrabajo = "08:00";
+        entGim.HoraSalidaTrabajo = "12:00";
+        entGim.DiasLaborales = "Lunes,Martes";
+        repo.Usuarios[0].EntrenadorAsignadoId = entGim.Id;
+        repo.Usuarios[0].Rutinas.Add(new Rutina
+        {
+            Id = "R-COL",
+            Nombre = "Pierna 1 a 1",
+            DiaSemana = "Martes",
+            HoraInicio = "09:00",
+            HoraFin = "10:00",
+            CreadaPorId = entGim.Id
+        });
+
+        var claseChoque = new ClaseGrupal
+        {
+            Id = "C-CHOQUE",
+            Nombre = "HIIT Choque",
+            Dia = "Martes",
+            Hora = "09:30",
+            HoraFin = "10:30",
+            RutinaDescripcion = "Circuito intenso",
+            CupoMaximo = 10,
+            EntrenadorId = entGim.Id
+        };
+        var conflictos = ctrl.VerificarConflictosHorario(claseChoque);
+        Assert.Contains(conflictos, x => x.Contains("Choque con rutina personalizada"));
+        Assert.False(ctrl.GuardarClase(claseChoque, entGim, confirmarConAdvertencias: false).Exito);
+        Assert.True(ctrl.GuardarClase(claseChoque, entGim, confirmarConAdvertencias: true).Exito);
     }
 
     [Fact]

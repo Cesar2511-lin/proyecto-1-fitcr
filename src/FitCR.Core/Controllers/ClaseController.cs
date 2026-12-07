@@ -28,9 +28,56 @@ public class ClaseController
     }
 
     /// <summary>
-    /// Valida permisos, rango horario y rutina asignada antes de guardar o actualizar una clase grupal.
+    /// Revisa choques con el horario laboral del entrenador, otras clases grupales y rutinas personalizadas con horario de los usuarios.
     /// </summary>
-    public (bool Exito, string Mensaje) GuardarClase(ClaseGrupal clase, Persona? solicitante = null)
+    public List<string> VerificarConflictosHorario(ClaseGrupal clase)
+    {
+        var advertencias = new List<string>();
+        if (string.IsNullOrWhiteSpace(clase.EntrenadorId))
+        {
+            return advertencias;
+        }
+
+        var dia = string.IsNullOrWhiteSpace(clase.Dia) ? "Lunes" : clase.Dia.Trim();
+        var horaIni = string.IsNullOrWhiteSpace(clase.Hora) ? "08:00" : clase.Hora.Trim();
+        var horaFin = string.IsNullOrWhiteSpace(clase.HoraFin) ? "09:00" : clase.HoraFin.Trim();
+
+        var instructor = _repositorio.ObtenerEntrenadores().Find(e => e.Id == clase.EntrenadorId);
+        if (instructor != null && !instructor.TrabajaEnHorario(dia, horaIni, horaFin))
+        {
+            advertencias.Add($"Fuera de turno: la clase ({dia} {horaIni}-{horaFin}) queda fuera del horario laboral de {instructor.NombreCompleto} ({instructor.HoraEntradaTrabajo}-{instructor.HoraSalidaTrabajo}, dias: {instructor.DiasLaborales}).");
+        }
+
+        foreach (var otra in _repositorio.ObtenerClasesGrupales().Where(c =>
+            c.Id != clase.Id &&
+            c.EntrenadorId == clase.EntrenadorId &&
+            string.Equals(c.Dia, dia, StringComparison.OrdinalIgnoreCase) &&
+            Entrenador.HorariosSeSolapan(horaIni, horaFin, c.Hora, c.HoraFin)))
+        {
+            advertencias.Add($"Choque entre clases grupales: el instructor ya tiene programada '{otra.Nombre}' el {otra.Dia} de {otra.RangoHorario}.");
+        }
+
+        foreach (var u in _repositorio.ObtenerUsuarios())
+        {
+            foreach (var r in u.Rutinas.Where(r =>
+                string.Equals(r.DiaSemana, dia, StringComparison.OrdinalIgnoreCase) &&
+                (u.EntrenadorAsignadoId == clase.EntrenadorId || r.CreadaPorId == clase.EntrenadorId) &&
+                Entrenador.HorariosSeSolapan(horaIni, horaFin, r.HoraInicio, r.HoraFin)))
+            {
+                advertencias.Add($"Choque con rutina personalizada: {u.NombreCompleto} tiene '{r.Nombre}' el {r.DiaSemana} ({r.HoraInicio} - {r.HoraFin}).");
+            }
+        }
+
+        return advertencias;
+    }
+
+    /// <summary>
+    /// Valida permisos, rango horario, conflictos con rutinas/turnos y rutina asignada antes de guardar una clase grupal.
+    /// </summary>
+    public (bool Exito, string Mensaje) GuardarClase(
+        ClaseGrupal clase,
+        Persona? solicitante = null,
+        bool confirmarConAdvertencias = true)
     {
         if (solicitante is Entrenador ent && !ent.PuedeProgramarClasesGrupales())
         {
@@ -52,8 +99,21 @@ public class ClaseController
         if (string.IsNullOrWhiteSpace(clase.HoraFin))
             clase.HoraFin = "09:00";
 
+        if (!TimeSpan.TryParseExact(clase.Hora.Trim(), @"hh\:mm", CultureInfo.InvariantCulture, out var ini) ||
+            !TimeSpan.TryParseExact(clase.HoraFin.Trim(), @"hh\:mm", CultureInfo.InvariantCulture, out var fin) ||
+            fin <= ini)
+        {
+            return (false, "El rango de horas de la clase debe usar formato HH:mm con hora fin posterior al inicio.");
+        }
+
         if (string.IsNullOrWhiteSpace(clase.RutinaDescripcion))
             return (false, "Debe indicar la rutina asignada por el instructor para que los usuarios la revisen antes de inscribirse.");
+
+        var conflictos = VerificarConflictosHorario(clase);
+        if (!confirmarConAdvertencias && conflictos.Count > 0)
+        {
+            return (false, $"Se detectaron conflictos de horario: {string.Join(" ", conflictos)}");
+        }
 
         if (string.IsNullOrWhiteSpace(clase.Id))
         {
@@ -72,7 +132,8 @@ public class ClaseController
             }
         }
 
-        return (true, $"Clase '{clase.Nombre}' programada correctamente para el {clase.Dia} ({clase.RangoHorario}).");
+        var sufijoAviso = conflictos.Count > 0 ? $" (Con {conflictos.Count} advertencia(s) de horario revisadas)" : string.Empty;
+        return (true, $"Clase '{clase.Nombre}' programada correctamente para el {clase.Dia} ({clase.RangoHorario}){sufijoAviso}.");
     }
 
     /// <summary>

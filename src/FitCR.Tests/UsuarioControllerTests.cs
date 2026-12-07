@@ -263,5 +263,14 @@ public class UsuarioControllerTests
         Assert.Contains("Solicitud Prioritaria", ent1.Notificaciones[0].Titulo);
         Assert.Contains("Nueva Solicitud Global", ent2.Notificaciones[0].Titulo);
         Assert.False(ctrl.SolicitarRutinaPersonalizada(miembro, "Fuerza", 0, 76.5).Exito);
+
+        // Disponibilidad del entrenador y horario laboral: si cierra cupo o rutinas, bloquea nuevas asignaciones y solicitudes directas
+        Assert.False(ctrl.ActualizarDisponibilidadEntrenador(ent2, true, true, "18:00", "08:00").Exito);
+        Assert.True(ctrl.ActualizarDisponibilidadEntrenador(ent2, false, false, "07:00", "15:00", "Lunes,Martes,Miercoles").Exito);
+        Assert.True(ent2.TrabajaEnHorario("Martes", "08:00", "09:00"));
+        Assert.False(ent2.TrabajaEnHorario("Domingo", "08:00", "09:00"));
+        Assert.False(ctrl.AsignarEntrenadorAUsuario(miembro.Id, ent2.Id).Exito);
+        Assert.False(ctrl.SolicitarRutinaPersonalizada(miembro, "Fuerza", 4, 75.0, "Prueba", ent2.Id).Exito);
+        Assert.Contains("Sin cupo", ent2.ObtenerDisponibilidadTexto());
     }
 }

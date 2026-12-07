@@ -104,11 +104,31 @@ else if (Sesion.EsEntrenador || Sesion.EsAdministrador)
                     <select @bind="_entrenadorClaseId">
                         @foreach (var entOpt in instructoresGrupales)
                         {
-                            <option value="@entOpt.Id">@entOpt.NombreCompleto (@entOpt.Especialidad)</option>
+                            <option value="@entOpt.Id">@entOpt.NombreCompleto (@entOpt.HoraEntradaTrabajo - @entOpt.HoraSalidaTrabajo)</option>
                         }
                     </select>
                 </div>
-                <button class="btn btn-success mt-2" @onclick="GuardarClaseGrupal">Guardar Clase Grupal</button>
+                @{
+                    var borradorClase = ConstruirBorradorClase();
+                    var advertenciasHorario = ClaseCtrl.VerificarConflictosHorario(borradorClase);
+                }
+                @if (advertenciasHorario.Count > 0)
+                {
+                    <div class="alert alert-error mt-2">
+                        <strong>Advertencias de Horario / Choques Detectados:</strong>
+                        <ul style="margin:6px 0 0 18px;">
+                            @foreach (var adv in advertenciasHorario)
+                            {
+                                <li>@adv</li>
+                            }
+                        </ul>
+                        <label class="actions-row mt-2" style="cursor:pointer;">
+                            <input type="checkbox" @bind="_confirmarConflictosClase" />
+                            <span>Confirmo que revise estos choques de horario y deseo guardar la clase de todas formas.</span>
+                        </label>
+                    </div>
+                }
+                <button class="btn btn-success mt-2" disabled="@(advertenciasHorario.Count > 0 && !_confirmarConflictosClase)" @onclick="GuardarClaseGrupal">Guardar Clase Grupal</button>
             </div>
         </div>
     }
@@ -143,7 +163,7 @@ else if (Sesion.EsEntrenador || Sesion.EsAdministrador)
                                         }
                                     </td>
                                     <td><span class="badge badge-blue">@sol.ObjetivoFitness</span></td>
-                                    <td>@sol.FrecuenciaSemanalObjetivo d/sem | @sol.PesoObjetivoKg.ToString("F1") kg</td>
+                                    <td>@sol.FrecuenciaSemanalObjetivo d/sem | @sol.PesoObjetivoKg.ToString("F1") kg<br /><span class="muted">Horario: @sol.HorarioPreferidoEntreno</span></td>
                                     <td>@nombreAsig</td>
                                     <td>@(string.IsNullOrWhiteSpace(sol.NotaObjetivoCliente) ? "Sin comentarios" : sol.NotaObjetivoCliente)</td>
                                     <td><button class="btn btn-success btn-sm" @onclick="() => AtenderSolicitud(sol.Id)">Atender y Crear Rutina</button></td>
@@ -202,7 +222,7 @@ else if (Sesion.EsEntrenador || Sesion.EsAdministrador)
                                     var esSeleccionada = activa?.Id == r.Id;
                                     <tr style="@(esSeleccionada ? "background:#eff6ff; font-weight:600;" : "")">
                                         <td>@r.Nombre<br /><span class="muted">@r.VolumenTotalKg.ToString("N0") kg | Vence @r.FechaVencimiento</span></td>
-                                        <td>@r.DiaSemana</td>
+                                        <td>@r.DiaSemana<br /><span class="muted">@r.HoraInicio - @r.HoraFin</span></td>
                                         <td><span class="badge badge-blue">@r.Objetivo</span></td>
                                         <td>
                                             <strong>Creada:</strong> @(string.IsNullOrWhiteSpace(r.CreadaPorNombre) ? "Equipo Fit.CR" : r.CreadaPorNombre)<br />
@@ -270,6 +290,8 @@ else if (Sesion.EsEntrenador || Sesion.EsAdministrador)
                         </div>
                         <div class="form-field"><label>Nombre de Rutina</label><input @bind="_nuevoNombreRutina" /></div>
                         <div class="form-field"><label>Vence</label><input type="date" @bind="_fechaVencimiento" /></div>
+                        <div class="form-field"><label>Hora Inicio (HH:mm)</label><input @bind="_horaInicioRutina" /></div>
+                        <div class="form-field"><label>Hora Fin (HH:mm)</label><input @bind="_horaFinRutina" /></div>
                     </div>
 
                     <div class="actions-row mt-2">
@@ -363,7 +385,9 @@ else if (Sesion.MiembroActivo != null)
                         <select @bind="_entrenadorDestinoSolicitud">
                             @foreach (var entOpt in entrenadoresActivos)
                             {
-                                <option value="@entOpt.Id">@entOpt.NombreCompleto (@entOpt.Especialidad)</option>
+                                <option value="@entOpt.Id" disabled="@(!entOpt.AceptaRutinasPersonalizadas)">
+                                    @entOpt.NombreCompleto — @(entOpt.AceptaRutinasPersonalizadas ? "Acepta rutinas" : "No recibe rutinas")
+                                </option>
                             }
                         </select>
                     </div>
@@ -379,6 +403,7 @@ else if (Sesion.MiembroActivo != null)
                 </div>
                 <div class="form-field"><label>Dias/Semana Deseados</label><input type="number" min="1" max="7" @bind="_frecuenciaSolicitud" /></div>
                 <div class="form-field"><label>Peso Meta (kg)</label><input type="number" step="0.5" min="30" max="250" @bind="_pesoMetaSolicitud" /></div>
+                <div class="form-field"><label>Horario Preferido</label><input @bind="_horarioSolicitud" placeholder="07:00 - 08:00" /></div>
             </div>
             <div class="form-field">
                 <label>Comentarios o indicaciones para el entrenador</label>
@@ -470,6 +495,8 @@ else if (Sesion.MiembroActivo != null)
 
     private string _nuevoObjetivo = "Hipertrofia";
     private string _nuevoDia = "Lunes";
+    private string _horaInicioRutina = "07:00";
+    private string _horaFinRutina = "08:00";
     private string _nuevoNombreRutina = "Rutina Personalizada";
     private string? _rutinaEditandoId;
     private DateTime _fechaVencimiento = DateTime.Today.AddDays(30);
@@ -495,6 +522,7 @@ else if (Sesion.MiembroActivo != null)
     private int _frecuenciaSolicitud = 4;
     private double _pesoMetaSolicitud = 70;
     private string _notaSolicitud = string.Empty;
+    private string _horarioSolicitud = "07:00 - 08:00";
 
     private string? _claseEditandoId;
     private ClaseGrupal? _claseSeguimiento;
@@ -505,6 +533,7 @@ else if (Sesion.MiembroActivo != null)
     private string _rutinaClase = "10 min movilidad articular | 35 min circuito de fuerza y cardio | 10 min vuelta a la calma.";
     private int _cupoMaximo = 20;
     private string _entrenadorClaseId = string.Empty;
+    private bool _confirmarConflictosClase;
 
     protected override async Task OnInitializedAsync()
     {
@@ -552,6 +581,7 @@ else if (Sesion.MiembroActivo != null)
             _frecuenciaSolicitud = Sesion.MiembroActivo.FrecuenciaSemanalObjetivo;
             _pesoMetaSolicitud = Sesion.MiembroActivo.PesoObjetivoKg;
             _notaSolicitud = Sesion.MiembroActivo.NotaObjetivoCliente;
+            _horarioSolicitud = Sesion.MiembroActivo.HorarioPreferidoEntreno;
             _entrenadorDestinoSolicitud = !string.IsNullOrWhiteSpace(Sesion.MiembroActivo.EntrenadorAsignadoId)
                 ? Sesion.MiembroActivo.EntrenadorAsignadoId
                 : (UsuarioCtrl.ListarEntrenadores().FirstOrDefault(e => e.Estado == "Activo")?.Id ?? string.Empty);
@@ -581,7 +611,8 @@ else if (Sesion.MiembroActivo != null)
             _frecuenciaSolicitud,
             _pesoMetaSolicitud,
             _notaSolicitud,
-            destino);
+            destino,
+            _horarioSolicitud);
         if (_exito)
         {
             _mostrarSolicitudMiembro = false;
@@ -653,6 +684,8 @@ else if (Sesion.MiembroActivo != null)
         _rutinaEditandoId = r.Id;
         _nuevoObjetivo = r.Objetivo;
         _nuevoDia = r.DiaSemana;
+        _horaInicioRutina = r.HoraInicio;
+        _horaFinRutina = r.HoraFin;
         _nuevoNombreRutina = r.Nombre;
         _fechaVencimiento = r.FechaVencimientoParsed;
         _ejerciciosBorrador = r.Ejercicios.Select(e => new Ejercicio
@@ -684,6 +717,8 @@ else if (Sesion.MiembroActivo != null)
             Id = _rutinaEditandoId ?? $"RUT-{Guid.NewGuid().ToString()[..6].ToUpper(CultureInfo.InvariantCulture)}",
             Nombre = _nuevoNombreRutina.Trim(),
             DiaSemana = _nuevoDia,
+            HoraInicio = _horaInicioRutina.Trim(),
+            HoraFin = _horaFinRutina.Trim(),
             Objetivo = _nuevoObjetivo,
             FechaVencimiento = _fechaVencimiento.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             Ejercicios = _ejerciciosBorrador
@@ -741,13 +776,13 @@ else if (Sesion.MiembroActivo != null)
         _nombreClase = "Entrenamiento Funcional Grupal";
     }
 
-    private void GuardarClaseGrupal()
+    private ClaseGrupal ConstruirBorradorClase()
     {
         var existentes = _claseEditandoId != null
             ? ClaseCtrl.ListarClases().Find(c => c.Id == _claseEditandoId)?.Inscritos.ToList() ?? new List<string>()
             : new List<string>();
 
-        var clase = new ClaseGrupal
+        return new ClaseGrupal
         {
             Id = _claseEditandoId ?? string.Empty,
             Nombre = _nombreClase.Trim(),
@@ -759,12 +794,17 @@ else if (Sesion.MiembroActivo != null)
             EntrenadorId = _entrenadorClaseId,
             Inscritos = existentes
         };
+    }
 
-        (_exito, _mensaje) = ClaseCtrl.GuardarClase(clase, Sesion.UsuarioAutenticado);
+    private void GuardarClaseGrupal()
+    {
+        var clase = ConstruirBorradorClase();
+        (_exito, _mensaje) = ClaseCtrl.GuardarClase(clase, Sesion.UsuarioAutenticado, _confirmarConflictosClase);
         if (_exito)
         {
             _claseSeguimiento = clase;
             _claseEditandoId = null;
+            _confirmarConflictosClase = false;
             Sesion.RefrescarDatos();
         }
     }

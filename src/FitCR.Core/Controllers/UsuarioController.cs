@@ -301,6 +301,11 @@ public class UsuarioController
                 return (false, "El entrenador seleccionado no existe.");
             }
 
+            if (!string.Equals(anteriorId, nuevoId, StringComparison.OrdinalIgnoreCase) && !ent.AceptaNuevosMiembros)
+            {
+                return (false, $"El entrenador {ent.NombreCompleto} no esta aceptando nuevos usuarios en este momento.");
+            }
+
             nombreNuevo = ent.NombreCompleto;
             if (ent is EntrenadorPersonal ep && !ep.ClientesAsignadosIds.Contains(usuario.Id))
             {
@@ -513,6 +518,44 @@ public class UsuarioController
     }
 
     /// <summary>
+    /// Permite al entrenador definir su disponibilidad para aceptar nuevos usuarios asignados, solicitudes de rutinas y horario laboral.
+    /// </summary>
+    public (bool Exito, string Mensaje) ActualizarDisponibilidadEntrenador(
+        Entrenador entrenador,
+        bool aceptaNuevosMiembros,
+        bool aceptaRutinasPersonalizadas,
+        string? horaEntrada = null,
+        string? horaSalida = null,
+        string? diasLaborales = null)
+    {
+        if (!string.Equals(entrenador.Estado, "Activo", StringComparison.OrdinalIgnoreCase))
+        {
+            return (false, "Solo un entrenador activo puede modificar su disponibilidad.");
+        }
+
+        var entrada = string.IsNullOrWhiteSpace(horaEntrada) ? entrenador.HoraEntradaTrabajo : horaEntrada.Trim();
+        var salida = string.IsNullOrWhiteSpace(horaSalida) ? entrenador.HoraSalidaTrabajo : horaSalida.Trim();
+        if (!TimeSpan.TryParseExact(entrada, @"hh\:mm", CultureInfo.InvariantCulture, out var tsEnt) ||
+            !TimeSpan.TryParseExact(salida, @"hh\:mm", CultureInfo.InvariantCulture, out var tsSal) ||
+            tsSal <= tsEnt)
+        {
+            return (false, "Indique horas de trabajo validas en formato HH:mm donde la salida sea posterior a la entrada.");
+        }
+
+        entrenador.AceptaNuevosMiembros = aceptaNuevosMiembros;
+        entrenador.AceptaRutinasPersonalizadas = aceptaRutinasPersonalizadas;
+        entrenador.HoraEntradaTrabajo = entrada;
+        entrenador.HoraSalidaTrabajo = salida;
+        if (!string.IsNullOrWhiteSpace(diasLaborales))
+        {
+            entrenador.DiasLaborales = diasLaborales.Trim();
+        }
+
+        _repositorio.GuardarEntrenador(entrenador);
+        return (true, $"Disponibilidad y horario actualizados: {entrenador.ObtenerDisponibilidadTexto()}.");
+    }
+
+    /// <summary>
     /// Registra el objetivo fitness y comentarios del miembro, y envia la solicitud de rutina a un entrenador especifico o de forma global.
     /// </summary>
     public (bool Exito, string Mensaje) SolicitarRutinaPersonalizada(
@@ -521,7 +564,8 @@ public class UsuarioController
         int frecuenciaSemanal,
         double pesoObjetivoKg,
         string notaCliente = "",
-        string? entrenadorDestinoId = null)
+        string? entrenadorDestinoId = null,
+        string? horarioPreferido = null)
     {
         if (!string.Equals(usuario.Estado, "Activo", StringComparison.OrdinalIgnoreCase))
         {
@@ -554,18 +598,27 @@ public class UsuarioController
             {
                 return (false, "El entrenador seleccionado no existe o no se encuentra activo.");
             }
+
+            if (!entrenadorDestino.AceptaRutinasPersonalizadas)
+            {
+                return (false, $"El entrenador {entrenadorDestino.NombreCompleto} no esta recibiendo solicitudes de rutinas personalizadas en este momento.");
+            }
         }
 
         usuario.ObjetivoFitness = objetivo.Trim();
         usuario.FrecuenciaSemanalObjetivo = frecuenciaSemanal;
         usuario.PesoObjetivoKg = Math.Round(pesoObjetivoKg, 1);
         usuario.NotaObjetivoCliente = (notaCliente ?? string.Empty).Trim();
+        if (!string.IsNullOrWhiteSpace(horarioPreferido))
+        {
+            usuario.HorarioPreferidoEntreno = horarioPreferido.Trim();
+        }
         usuario.SolicitudRutinaPendiente = true;
         usuario.EntrenadorSolicitudId = entrenadorDestino?.Id;
 
         var detalleNota = string.IsNullOrWhiteSpace(usuario.NotaObjetivoCliente)
-            ? "Sin comentarios adicionales."
-            : $"Comentarios del miembro: {usuario.NotaObjetivoCliente}";
+            ? $"Horario preferido: {usuario.HorarioPreferidoEntreno}."
+            : $"Horario preferido: {usuario.HorarioPreferidoEntreno}. Comentarios: {usuario.NotaObjetivoCliente}";
 
         if (entrenadorDestino != null)
         {
@@ -586,16 +639,21 @@ public class UsuarioController
             return (true, $"Solicitud enviada directamente a {entrenadorDestino.NombreCompleto}.");
         }
 
+        var entrenadoresActivos = _repositorio.ObtenerEntrenadores()
+            .Where(e => string.Equals(e.Estado, "Activo", StringComparison.OrdinalIgnoreCase) && e.AceptaRutinasPersonalizadas)
+            .ToList();
+
+        if (entrenadoresActivos.Count == 0)
+        {
+            return (false, "Actualmente no hay entrenadores disponibles aceptando solicitudes de rutinas personalizadas.");
+        }
+
         usuario.Notificaciones.Insert(0, new Notificacion
         {
             Titulo = $"Objetivo Global enviado: {usuario.ObjetivoFitness}",
-            Mensaje = $"Se notifico a todos los entrenadores ({usuario.FrecuenciaSemanalObjetivo} dias/semana, peso meta {usuario.PesoObjetivoKg:F1} kg). {detalleNota}"
+            Mensaje = $"Se notifico a los entrenadores disponibles ({usuario.FrecuenciaSemanalObjetivo} dias/semana, peso meta {usuario.PesoObjetivoKg:F1} kg). {detalleNota}"
         });
         _repositorio.GuardarUsuario(usuario);
-
-        var entrenadoresActivos = _repositorio.ObtenerEntrenadores()
-            .Where(e => string.Equals(e.Estado, "Activo", StringComparison.OrdinalIgnoreCase))
-            .ToList();
 
         foreach (var ent in entrenadoresActivos)
         {
