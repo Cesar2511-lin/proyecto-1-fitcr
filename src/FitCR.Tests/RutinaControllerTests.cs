@@ -66,4 +66,20 @@ public class RutinaControllerTests
         Assert.False(ctrl.RegistrarEntrenamientoReal(u, Array.Empty<Ejercicio>(), 45).Exito);
         Assert.False(ctrl.RegistrarEntrenamientoReal(u, new[] { new Ejercicio { Series = 1, Repeticiones = 1 } }, 0).Exito);
     }
+
+    [Fact]
+    public void ObtenerRutinaDelDia_SeleccionaLaRutinaDelDiaCorrespondiente()
+    {
+        var u = new UsuarioBasico { Id = "U1", PesoKg = 70, AlturaM = 1.75 };
+        var rLunes = RutinaController.ConstruirVariantePorObjetivo(u, "Adaptacion", "Lunes");
+        var rMiercoles = RutinaController.ConstruirVariantePorObjetivo(u, "Hipertrofia", "Miercoles");
+        u.Rutinas.AddRange(new[] { rLunes, rMiercoles });
+
+        var miercoles = new DateTime(2026, 12, 9, 10, 0, 0, DateTimeKind.Local);
+        var domingo = new DateTime(2026, 12, 13, 10, 0, 0, DateTimeKind.Local);
+
+        Assert.Equal("Miercoles", RutinaController.ObtenerNombreDiaEspanol(miercoles));
+        Assert.Equal(rMiercoles.Id, RutinaController.ObtenerRutinaDelDia(u, miercoles)?.Id);
+        Assert.Equal(rLunes.Id, RutinaController.ObtenerRutinaDelDia(u, domingo)?.Id);
+    }
 }

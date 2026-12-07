@@ -36,7 +36,12 @@
                         <option value="">-- Ninguno (Vista General) --</option>
                         @foreach (var u in ObtenerMiembrosSelector())
                         {
-                            <option value="@u.Id">@u.NombreCompleto (@(Sesion.EsAdministrador ? u.Cedula : u.ObjetivoFitness))</option>
+                            var etiqueta = Sesion.EsAdministrador
+                                ? u.Cedula
+                                : (Sesion.UsuarioAutenticado is Entrenador entActual && u.EntrenadorAsignadoId == entActual.Id
+                                    ? $"{u.ObjetivoFitness} - Asignado"
+                                    : u.ObjetivoFitness);
+                            <option value="@u.Id">@u.NombreCompleto (@etiqueta)</option>
                         }
                     </select>
                 </div>
@@ -70,7 +75,7 @@
     {
         if (Sesion.UsuarioAutenticado is Entrenador ent)
         {
-            return UsuarioCtrl.ListarMiembrosParaEntrenador(ent, soloAsignados: Sesion.EsEntrenadorPersonal);
+            return UsuarioCtrl.ListarMiembrosParaEntrenador(ent, soloAsignados: false);
         }
         return UsuarioCtrl.ListarUsuarios();
     }

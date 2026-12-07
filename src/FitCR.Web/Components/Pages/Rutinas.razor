@@ -2,6 +2,8 @@
 @inject SesionFitService Sesion
 @inject RutinaController RutinaCtrl
 @inject GamificacionController GamificacionCtrl
+@inject ServicioHoraPublica HoraPublica
+@implements IDisposable
 
 @if (!Sesion.EstaAutenticado)
 {
@@ -25,7 +27,13 @@ else
         <div class="actions-row" style="justify-content: space-between;">
             <div>
                 <h2 style="margin-bottom:4px;">Rutinas de @miembro.NombreCompleto (@miembro.ObjetivoFitness)</h2>
-                <span class="muted">Mostrando @(_verTodas ? "todas las rutinas" : "ultimas 5 rutinas asignadas") | El volumen por sesion es el tonelaje acumulado (Series x Reps x Carga).</span>
+                <span class="muted">Dia actual: <strong>@_diaHoyTexto</strong> | Mostrando @(_verTodas ? "todas las rutinas" : "ultimas 5 rutinas asignadas") | El volumen por sesion es el tonelaje acumulado (Series x Reps x Carga).</span>
+                @if (Sesion.EsEntrenador || Sesion.EsAdministrador)
+                {
+                    <div class="muted" style="margin-top:4px;">
+                        La marca <strong>Activa</strong> resalta la rutina del dia real para asistencia del miembro; como entrenador puedes editar, crear o quitar rutinas de cualquier dia (Lunes a Domingo) para cualquier usuario.
+                    </div>
+                }
             </div>
             <label><input type="checkbox" @bind="_verTodas" /> Ver historial completo</label>
         </div>
@@ -199,16 +207,46 @@ else
     private int _ejDescanso = 60;
     private List<Ejercicio> _ejecucionReal = new();
     private int _minutosReales = 60;
+    private string _diaHoyTexto = RutinaController.ObtenerNombreDiaEspanol(DateTime.Today);
+    private DateTime _fechaRealConsulta = DateTime.Today;
+    private string? _ultimoMiembroId;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
+        Sesion.OnCambioEstado += ManejarCambioMiembro;
+        _verTodas = Sesion.EsEntrenador || Sesion.EsAdministrador;
+
+        var (fechaHoraReal, _) = await HoraPublica.ObtenerFechaHoraRealAsync();
+        _fechaRealConsulta = fechaHoraReal;
+        _diaHoyTexto = RutinaController.ObtenerNombreDiaEspanol(fechaHoraReal);
+
+        SincronizarMiembroActivo();
+    }
+
+    private void ManejarCambioMiembro()
+    {
+        if (Sesion.MiembroActivo?.Id != _ultimoMiembroId)
+        {
+            _rutinaEditandoId = null;
+            _ejerciciosBorrador = new List<Ejercicio>();
+            SincronizarMiembroActivo();
+        }
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void SincronizarMiembroActivo()
+    {
+        _ultimoMiembroId = Sesion.MiembroActivo?.Id;
+        _rutinaSeleccionada = null;
+        _ejecucionReal = new List<Ejercicio>();
+
         if (Sesion.MiembroActivo != null)
         {
             _nuevoObjetivo = Sesion.MiembroActivo.ObjetivoFitness;
-            var primera = Sesion.MiembroActivo.Rutinas.FirstOrDefault();
-            if (primera != null)
+            var rutinaHoy = RutinaController.ObtenerRutinaDelDia(Sesion.MiembroActivo, _fechaRealConsulta);
+            if (rutinaHoy != null)
             {
-                SeleccionarRutina(primera);
+                SeleccionarRutina(rutinaHoy);
             }
         }
     }
@@ -321,5 +359,10 @@ else
         _mensaje = _exito ? "Rutina eliminada." : "No se encontro la rutina.";
         _rutinaSeleccionada = null;
         Sesion.RefrescarDatos();
+    }
+
+    public void Dispose()
+    {
+        Sesion.OnCambioEstado -= ManejarCambioMiembro;
     }
 }

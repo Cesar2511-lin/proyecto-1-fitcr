@@ -476,22 +476,24 @@ else if (Sesion.EsAdministrador)
         {
             var (fechaHoraReal, origen) = await HoraPublica.ObtenerFechaHoraRealAsync();
             var miembro = Sesion.MiembroActivo;
-            var vol = miembro.Rutinas.FirstOrDefault()?.VolumenTotalKg ?? 0;
+            var rutinaDelDia = RutinaController.ObtenerRutinaDelDia(miembro, fechaHoraReal);
+            var vol = rutinaDelDia?.VolumenTotalKg ?? 0;
 
             miembro.HistorialAsistencias.Add(new Asistencia
             {
                 Fecha = fechaHoraReal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 HoraIngreso = fechaHoraReal.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
                 OrigenRegistro = origen,
-                MinutosEntrenamiento = 60,
-                CaloriasQuemadas = 420,
+                MinutosEntrenamiento = rutinaDelDia?.DuracionMinutos ?? 60,
+                CaloriasQuemadas = rutinaDelDia?.CaloriasTotales > 0 ? rutinaDelDia.CaloriasTotales + 150 : 420,
                 VolumenLevantadoKg = vol
             });
 
             UsuarioCtrl.ValidarYGuardarUsuario(miembro);
             GamificacionCtrl.EvaluarInsignias(miembro);
             Sesion.RefrescarDatos();
-            _mensajePanel = $"Asistencia registrada: {fechaHoraReal:dd/MM/yyyy HH:mm:ss} ({origen}).";
+            var nombreRutina = rutinaDelDia != null ? $" | Rutina del dia: {rutinaDelDia.Nombre}" : string.Empty;
+            _mensajePanel = $"Asistencia registrada: {fechaHoraReal:dd/MM/yyyy HH:mm:ss} ({origen}){nombreRutina}.";
         }
         finally
         {

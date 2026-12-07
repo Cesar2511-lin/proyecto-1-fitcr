@@ -101,6 +101,33 @@ public class RutinaController
     }
 
     /// <summary>
+    /// Convierte el dia de la semana de una fecha al nombre usado en las rutinas del gimnasio.
+    /// </summary>
+    public static string ObtenerNombreDiaEspanol(DateTime fecha)
+    {
+        return fecha.DayOfWeek switch
+        {
+            DayOfWeek.Monday => "Lunes",
+            DayOfWeek.Tuesday => "Martes",
+            DayOfWeek.Wednesday => "Miercoles",
+            DayOfWeek.Thursday => "Jueves",
+            DayOfWeek.Friday => "Viernes",
+            DayOfWeek.Saturday => "Sabado",
+            _ => "Domingo"
+        };
+    }
+
+    /// <summary>
+    /// Retorna la rutina asignada al dia de la semana indicado (o la primera disponible si es dia de descanso).
+    /// </summary>
+    public static Rutina? ObtenerRutinaDelDia(UsuarioBasico usuario, DateTime fecha)
+    {
+        var diaBuscado = ObtenerNombreDiaEspanol(fecha);
+        return usuario.Rutinas.Find(r => string.Equals(r.DiaSemana, diaBuscado, StringComparison.OrdinalIgnoreCase))
+               ?? usuario.Rutinas.FirstOrDefault();
+    }
+
+    /// <summary>
     /// Registra la ejecucion real de una sesion adaptada por el miembro (series, reps y pesos efectivamente levantados)
     /// actualizando su historial fisico para los calculos del panel principal.
     /// </summary>

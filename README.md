@@ -118,9 +118,9 @@ La pantalla de inicio (`Home.razor`) cuenta con un selector **"Acceso rapido de 
 
 ## Modulos Funcionales de la Aplicacion (v2)
 
-* **Panel Principal / Dashboard:** Tarjetas KPI filtrables por rango de fechas (`Desde` / `Hasta`), boton separado **"Marcar Asistencia Ahora (Hora Real)"** conectado a la API publica de hora de Costa Rica, tonelaje real vs. planificado, dias inactivos, metas y diagnostico preventivo.
+* **Panel Principal / Dashboard:** Tarjetas KPI filtrables por rango de fechas (`Desde` / `Hasta`), boton separado **"Marcar Asistencia Ahora (Hora Real)"** conectado a la API publica de hora de Costa Rica (`ObtenerRutinaDelDia` toma automaticamente la rutina correspondiente al dia actual para registrar volumen, duracion y calorias), tonelaje real vs. planificado, dias inactivos, metas y diagnostico preventivo.
 * **Gestion de Usuarios / Mi Perfil / Entrenadores:** Control RBAC completo, metas adaptables, historial de mediciones, activacion/desactivacion y reset de claves.
-* **Rutinas y Ejercicios:** Vista de ultimas 5 rutinas, control de aumentos de carga, edicion/creacion adaptativa por objetivo (Strategy) y registro de entrenamiento real ejecutado.
+* **Rutinas y Ejercicios:** Vista de ultimas 5 rutinas con **activacion automatica de la rutina correspondiente al dia real de la semana** (segun la hora de Costa Rica, permitiendo consultar otras rutinas con el boton **"Ver"**), control de aumentos de carga, edicion/creacion adaptativa por objetivo (Strategy) **sin limitacion por dia ni asignacion para entrenadores** (pueden modificar cualquier dia de cualquier usuario, propio o de otro entrenador) y registro de entrenamiento real ejecutado.
 * **Clases Grupales y Aforo:** Vista previa obligatoria de la **rutina asignada por el instructor** y del **rango horario completo** antes de confirmar inscripcion.
 * **Historial de Visitas:** Registro cronologico filtrable por fechas de sesiones realizadas y auditoria de turnos de entrenadores.
 * **Pagos y Facturas:** Mensualidades, alertas automaticas >= 5 dias antes del cobro y generacion de factura imprimible.
@@ -131,7 +131,7 @@ La pantalla de inicio (`Home.razor`) cuenta con un selector **"Acceso rapido de 
 
 ## Pruebas Unitarias y Cobertura
 
-* Proyecto `src/FitCR.Tests/` implementado con **xUnit** y **Coverlet** (**26 pruebas aprobadas**, **87.79% de cobertura** en `FitCR.Core`) sobre todos los controladores, estrategias de rutina, servicio de hora publica y repositorio SQLite (`FitEfRepository`), superando el **80% de cobertura** requerido.
+* Proyecto `src/FitCR.Tests/` implementado con **xUnit** y **Coverlet** (**27 pruebas aprobadas**, **87.65% de cobertura** en `FitCR.Core`) sobre todos los controladores, estrategias de rutina, servicio de hora publica y repositorio SQLite (`FitEfRepository`), superando el **80% de cobertura** requerido.
 
 ---
 
@@ -143,5 +143,6 @@ La pantalla de inicio (`Home.razor`) cuenta con un selector **"Acceso rapido de 
 * `/documentacion/`:
   * `Entregable_1_Planificacion_FitCR.pdf`
   * `Documentacion_Tecnica_FitCR.pdf` (Version 1)
+  * `Documentacion_Tecnica_FitCR_v2.pdf` (Version 2)
   * `Documentacion_Tecnica_FitCR_v2.pdf` (Version 2 con Diagrama ER, arquitectura web, pruebas y manual de ejecucion).
 * `iniciar_fitcr.bat` y `README.md`.
