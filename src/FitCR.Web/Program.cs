@@ -1,5 +1,6 @@
 using FitCR.Controllers;
 using FitCR.Data;
+using FitCR.Services;
 using FitCR.Web.Components;
 using FitCR.Web.Services;
 
@@ -10,6 +11,7 @@ builder.Services.AddRazorComponents()
 
 // Persistencia relacional SQLite compartida y controladores de dominio
 builder.Services.AddSingleton<IFitRepository>(_ => FitDataService.Instancia);
+builder.Services.AddSingleton(_ => new ServicioHoraPublica(builder.Configuration["ApiHoraPublica"]));
 builder.Services.AddScoped<UsuarioController>();
 builder.Services.AddScoped<RutinaController>();
 builder.Services.AddScoped<ClaseController>();

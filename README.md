@@ -22,7 +22,8 @@ Sistema de informacion web para gestion de acondicionamiento fisico, control de 
 El sistema evoluciono de Windows Forms hacia una aplicacion web sobre el lenguaje **C# y la plataforma .NET 8.0 (Blazor Server)**, manteniendo la organizacion por capas y patrones de diseno:
 
 1. **Patron Arquitectonico Modelo-Vista-Controlador (MVC) en Solucion Modular (`src/FitCR.sln`):**
-   * **Modelos (`FitCR.Core/Models`):** Entidades de dominio independientes (una clase por archivo, sin clases anidadas): `Persona`, `UsuarioBasico`, `Entrenador`, `EntrenadorPersonal`, `EntrenadorGimnasio`, `Administrador`, `Rutina`, `Ejercicio`, `Medicion`, `ClaseGrupal`, `InscripcionClase`, `Insignia`, `Notificacion`, `Asistencia`, `PagoMensualidad`, `Factura`, `MetricasDashboard`, `MetricasGlobalesGimnasio` y `TopUsuarioReporte`.
+   * **Modelos (`FitCR.Core/Models`):** Entidades de dominio independientes (una clase por archivo, sin clases anidadas): `Persona`, `UsuarioBasico`, `Entrenador`, `EntrenadorPersonal`, `EntrenadorGimnasio`, `Administrador`, `Rutina`, `Ejercicio`, `Medicion`, `ClaseGrupal`, `InscripcionClase`, `Insignia`, `Notificacion`, `Asistencia` (con hora y origen de registro), `PagoMensualidad`, `Factura`, `MetricasDashboard`, `MetricasGlobalesGimnasio` y `TopUsuarioReporte`.
+   * **Servicios (`FitCR.Core/Services`):** `ServicioHoraPublica` consulta la fecha y hora oficial de Costa Rica mediante API publica (`timeapi.io`, configurada en `appsettings.json`) con respaldo automatico al reloj local si no hay conexion.
    * **Estrategias (`FitCR.Core/Strategies`):** Patron de diseno **Strategy + Factory** (`IEstrategiaRutina`, `FabricaEstrategiasRutina`) para variar automaticamente rutinas segun el objetivo fisico del miembro (*Hipertrofia*, *PerdidaGrasa*, *Fuerza*, *Resistencia*, *Adaptacion*).
    * **Controladores (`FitCR.Core/Controllers`):** Orquestacion de logica de negocio, validaciones de integridad y reglas de calculo (`UsuarioController`, `RutinaController`, `ClaseController`, `GamificacionController`, `DashboardController`, `PagoController`).
    * **Vistas Web Blazor (`FitCR.Web/Components/Pages`):** Interfaz web interactiva sustituyendo Windows Forms (`Home.razor`, `Miembros.razor`, `Rutinas.razor`, `Clases.razor`, `Historial.razor`, `Pagos.razor`, `Gamificacion.razor`, `Notificaciones.razor`).
@@ -117,7 +118,7 @@ La pantalla de inicio (`Home.razor`) cuenta con un selector **"Acceso rapido de 
 
 ## Modulos Funcionales de la Aplicacion (v2)
 
-* **Panel Principal / Dashboard:** Tarjetas KPI filtrables por rango de fechas (`Desde` / `Hasta`), tonelaje real vs. planificado, dias inactivos, metas y diagnostico preventivo.
+* **Panel Principal / Dashboard:** Tarjetas KPI filtrables por rango de fechas (`Desde` / `Hasta`), boton separado **"Marcar Asistencia Ahora (Hora Real)"** conectado a la API publica de hora de Costa Rica, tonelaje real vs. planificado, dias inactivos, metas y diagnostico preventivo.
 * **Gestion de Usuarios / Mi Perfil / Entrenadores:** Control RBAC completo, metas adaptables, historial de mediciones, activacion/desactivacion y reset de claves.
 * **Rutinas y Ejercicios:** Vista de ultimas 5 rutinas, control de aumentos de carga, edicion/creacion adaptativa por objetivo (Strategy) y registro de entrenamiento real ejecutado.
 * **Clases Grupales y Aforo:** Vista previa obligatoria de la **rutina asignada por el instructor** y del **rango horario completo** antes de confirmar inscripcion.
@@ -130,7 +131,7 @@ La pantalla de inicio (`Home.razor`) cuenta con un selector **"Acceso rapido de 
 
 ## Pruebas Unitarias y Cobertura
 
-* Proyecto `src/FitCR.Tests/` implementado con **xUnit** y **Coverlet** sobre todos los controladores, estrategias de rutina y repositorio SQLite (`FitEfRepository`), superando el **80% de cobertura** requerido.
+* Proyecto `src/FitCR.Tests/` implementado con **xUnit** y **Coverlet** (**26 pruebas aprobadas**, **87.79% de cobertura** en `FitCR.Core`) sobre todos los controladores, estrategias de rutina, servicio de hora publica y repositorio SQLite (`FitEfRepository`), superando el **80% de cobertura** requerido.
 
 ---
 

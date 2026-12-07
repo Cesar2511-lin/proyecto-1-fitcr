@@ -42,12 +42,14 @@ else if (Sesion.MiembroActivo != null)
         {
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Fecha</th><th>Duracion</th><th>Calorias</th><th>Tonelaje Real Levantado</th></tr></thead>
+                    <thead><tr><th>Fecha</th><th>Hora</th><th>Origen</th><th>Duracion</th><th>Calorias</th><th>Tonelaje Real Levantado</th></tr></thead>
                     <tbody>
                         @foreach (var a in visitas)
                         {
                             <tr>
                                 <td>@a.Fecha</td>
+                                <td>@a.HoraIngreso</td>
+                                <td><span class="badge badge-blue">@a.OrigenRegistro</span></td>
                                 <td>@a.MinutosEntrenamiento min</td>
                                 <td>@a.CaloriasQuemadas kcal</td>
                                 <td>@a.VolumenLevantadoKg.ToString("N0") kg</td>

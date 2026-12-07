@@ -9,6 +9,8 @@ public class Asistencia
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Fecha { get; set; } = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    public string HoraIngreso { get; set; } = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+    public string OrigenRegistro { get; set; } = "Sistema";
     public int MinutosEntrenamiento { get; set; } = 60;
     public int CaloriasQuemadas { get; set; } = 400;
     public double VolumenLevantadoKg { get; set; }
@@ -21,5 +23,5 @@ public class Asistencia
         ? dt
         : DateTime.MinValue;
 
-    public override string ToString() => $"{Fecha}: {MinutosEntrenamiento} mins ({CaloriasQuemadas} kcal | {VolumenLevantadoKg:N0} kg)";
+    public override string ToString() => $"{Fecha} {HoraIngreso}: {MinutosEntrenamiento} mins ({CaloriasQuemadas} kcal | {VolumenLevantadoKg:N0} kg)";
 }

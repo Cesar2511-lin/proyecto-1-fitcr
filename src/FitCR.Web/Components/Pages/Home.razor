@@ -5,6 +5,7 @@
 @inject GamificacionController GamificacionCtrl
 @inject ClaseController ClaseCtrl
 @inject PagoController PagoCtrl
+@inject ServicioHoraPublica HoraPublica
 @inject NavigationManager Nav
 
 @if (Sesion.UsuarioPendienteCambioClave != null)
@@ -135,14 +136,19 @@ else if (Sesion.MiembroActivo != null)
                     | Estado: @miembro.Estado | Objetivo: @metricas.ObjetivoFitness
                 </span>
             </div>
-            <div class="actions-row">
-                <label class="muted"><strong>Desde:</strong></label>
-                <input type="date" @bind="_fechaInicio" title="Fecha inicio del filtro de estadisticas" />
-                <label class="muted"><strong>Hasta:</strong></label>
-                <input type="date" @bind="_fechaFin" title="Fecha fin del filtro de estadisticas" />
-                <button class="btn btn-success btn-sm" @onclick="RegistrarAsistenciaHoy">Registrar Asistencia Hoy</button>
-            </div>
+            <button class="btn btn-success" @onclick="RegistrarAsistenciaHoyAsync" disabled="@_registrandoAsistencia">
+                @(_registrandoAsistencia ? "Consultando hora oficial..." : "Marcar Asistencia Ahora (Hora Real)")
+            </button>
         </div>
+
+        <div class="actions-row mt-3" style="padding-top:10px; border-top:1px solid #e2e8f0;">
+            <span class="muted"><strong>Filtrar estadisticas del panel por fechas:</strong></span>
+            <label class="muted">Desde:</label>
+            <input type="date" @bind="_fechaInicio" />
+            <label class="muted">Hasta:</label>
+            <input type="date" @bind="_fechaFin" />
+        </div>
+
         @if (!string.IsNullOrEmpty(_mensajePanel))
         {
             <div class="alert alert-info mt-2">@_mensajePanel</div>
@@ -354,6 +360,7 @@ else if (Sesion.EsAdministrador)
     private DateTime _fechaInicio = DateTime.Today.AddDays(-30);
     private DateTime _fechaFin = DateTime.Today;
     private string _mensajePanel = string.Empty;
+    private bool _registrandoAsistencia;
 
     private void SeleccionarPerfilDemo(ChangeEventArgs e)
     {
@@ -461,24 +468,35 @@ else if (Sesion.EsAdministrador)
         }
     }
 
-    private void RegistrarAsistenciaHoy()
+    private async Task RegistrarAsistenciaHoyAsync()
     {
         if (Sesion.MiembroActivo == null) return;
-        var miembro = Sesion.MiembroActivo;
-        var vol = miembro.Rutinas.FirstOrDefault()?.VolumenTotalKg ?? 0;
-
-        miembro.HistorialAsistencias.Add(new Asistencia
+        _registrandoAsistencia = true;
+        try
         {
-            Fecha = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            MinutosEntrenamiento = 60,
-            CaloriasQuemadas = 420,
-            VolumenLevantadoKg = vol
-        });
+            var (fechaHoraReal, origen) = await HoraPublica.ObtenerFechaHoraRealAsync();
+            var miembro = Sesion.MiembroActivo;
+            var vol = miembro.Rutinas.FirstOrDefault()?.VolumenTotalKg ?? 0;
 
-        UsuarioCtrl.ValidarYGuardarUsuario(miembro);
-        GamificacionCtrl.EvaluarInsignias(miembro);
-        Sesion.RefrescarDatos();
-        _mensajePanel = "Asistencia registrada hoy. Metricas e insignias actualizadas en base de datos.";
+            miembro.HistorialAsistencias.Add(new Asistencia
+            {
+                Fecha = fechaHoraReal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                HoraIngreso = fechaHoraReal.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+                OrigenRegistro = origen,
+                MinutosEntrenamiento = 60,
+                CaloriasQuemadas = 420,
+                VolumenLevantadoKg = vol
+            });
+
+            UsuarioCtrl.ValidarYGuardarUsuario(miembro);
+            GamificacionCtrl.EvaluarInsignias(miembro);
+            Sesion.RefrescarDatos();
+            _mensajePanel = $"Asistencia registrada: {fechaHoraReal:dd/MM/yyyy HH:mm:ss} ({origen}).";
+        }
+        finally
+        {
+            _registrandoAsistencia = false;
+        }
     }
 
     private void SeleccionarYIr(string usuarioId)
