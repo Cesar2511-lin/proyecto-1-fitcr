@@ -352,10 +352,13 @@ public class PagoController
                 continue;
             }
 
+            var encabezadoFijo = ConstruirEncabezadoFijoCobro(pago, usuario);
+            var textoAdicional = FormatearTextoCobro(mensajePersonalizado.Trim(), pago, usuario);
+
             usuario.Notificaciones.Insert(0, new Notificacion
             {
                 Titulo = FormatearTextoCobro(titulo.Trim(), pago, usuario),
-                Mensaje = FormatearTextoCobro(mensajePersonalizado.Trim(), pago, usuario)
+                Mensaje = $"{encabezadoFijo} {textoAdicional}".Trim()
             });
             _repositorio.GuardarUsuario(usuario);
             enviadas++;
@@ -367,7 +370,22 @@ public class PagoController
     }
 
     /// <summary>
-    /// Reemplaza variables dinamicas ({Nombre}, {Periodo}, {Monto}, {Vencimiento}, {Estado}, {Dias}) en la plantilla del administrador.
+    /// Construye el encabezado fijo e inalterable con los datos reales del miembro y su mensualidad.
+    /// </summary>
+    public static string ConstruirEncabezadoFijoCobro(PagoMensualidad pago, UsuarioBasico usuario)
+    {
+        var diasTexto = pago.DiasParaVencimiento switch
+        {
+            < 0 => $"{Math.Abs(pago.DiasParaVencimiento)} dia(s) vencido",
+            0 => "vence hoy",
+            _ => $"vence en {pago.DiasParaVencimiento} dia(s)"
+        };
+
+        return $"Hola {usuario.NombreCompleto}, te recordamos que tu mensualidad del periodo {pago.PeriodoMes} por {pago.Monto:N0} CRC ({diasTexto}, fecha limite: {pago.FechaVencimiento}) requiere atencion.";
+    }
+
+    /// <summary>
+    /// Reemplaza variables dinamicas opcionales en el texto editable del administrador.
     /// </summary>
     public static string FormatearTextoCobro(string plantilla, PagoMensualidad pago, UsuarioBasico usuario)
     {

@@ -477,18 +477,35 @@ else if (Sesion.EsAdministrador)
                     </div>
                     <div class="form-field">
                         <label>Titulo de la notificacion</label>
-                        <input @bind="_notifCobroTitulo" placeholder="Ej. Recordatorio de mensualidad ({Periodo})" />
+                        <input @bind="_notifCobroTitulo" placeholder="Ej. Recordatorio de mensualidad Fit.CR" />
+                    </div>
+                </div>
+                @{
+                    var pagoVistaPrevia = !string.IsNullOrWhiteSpace(_pagoNotifObjetivoId)
+                        ? pagosAlertaList.Find(p => p.Id == _pagoNotifObjetivoId)
+                        : null;
+                    var usuarioVistaPrevia = pagoVistaPrevia != null
+                        ? usuarios.Find(u => u.Id == pagoVistaPrevia.UsuarioId)
+                        : null;
+                    var textoFijoPreview = pagoVistaPrevia != null && usuarioVistaPrevia != null
+                        ? PagoController.ConstruirEncabezadoFijoCobro(pagoVistaPrevia, usuarioVistaPrevia)
+                        : "Hola [Nombre del miembro], te recordamos que tu mensualidad del periodo [Periodo] por [Monto] ([Dias], fecha limite: [Vencimiento]) requiere atencion.";
+                }
+                <div class="form-field">
+                    <label>Datos fijos del miembro y cobro (automaticos, no modificables)</label>
+                    <div style="background: #e2e8f0; color: #1e293b; border: 1px solid #cbd5e1; border-radius: 6px; padding: 9px 11px; font-size: 13px;">
+                        @textoFijoPreview
                     </div>
                 </div>
                 <div class="form-field">
-                    <label>Mensaje personalizado (variables automaticas opcionales: {Nombre}, {Periodo}, {Monto}, {Vencimiento}, {Dias}, {Estado})</label>
-                    <textarea rows="3" @bind="_notifCobroMensaje"></textarea>
+                    <label>Texto editable / indicaciones adicionales del Administrador</label>
+                    <textarea rows="3" @bind="_notifCobroMensaje" placeholder="Ej. Puedes cancelar en linea desde Pagos o en recepcion."></textarea>
                 </div>
                 <div class="actions-row">
                     <button class="btn btn-warning" @onclick="() => EnviarNotificacionCobroAdmin(pagosAlertaList)" disabled="@(pagosAlerta == 0)">
                         @(string.IsNullOrWhiteSpace(_pagoNotifObjetivoId) ? $"Enviar Notificacion a Todos ({pagosAlerta})" : "Enviar Notificacion al Miembro Seleccionado")
                     </button>
-                    <button class="btn btn-secondary btn-sm" @onclick="RestablecerPlantillaCobro">Restablecer plantilla sugerida</button>
+                    <button class="btn btn-secondary btn-sm" @onclick="RestablecerPlantillaCobro">Restablecer texto sugerido</button>
                 </div>
             </div>
 
@@ -595,8 +612,8 @@ else if (Sesion.EsAdministrador)
     private string _panelAdminActivo = string.Empty;
     private string _filtroEstadoAdmin = string.Empty;
     private string _pagoNotifObjetivoId = string.Empty;
-    private string _notifCobroTitulo = "Recordatorio de mensualidad Fit.CR ({Periodo})";
-    private string _notifCobroMensaje = "Hola {Nombre}, te recordamos que tu mensualidad del periodo {Periodo} por {Monto} ({Dias}, fecha limite: {Vencimiento}) requiere atencion. Puedes cancelar en linea desde Pagos o en recepcion.";
+    private string _notifCobroTitulo = "Recordatorio de mensualidad Fit.CR";
+    private string _notifCobroMensaje = "Puedes cancelar en linea desde Pagos o en recepcion.";
     private string _mensajeAdminPanel = string.Empty;
 
     private void SeleccionarPerfilDemo(ChangeEventArgs e)
@@ -772,21 +789,15 @@ else if (Sesion.EsAdministrador)
     {
         _pagoNotifObjetivoId = pago.Id;
         var nombre = usuario?.NombreCompleto ?? pago.UsuarioId;
-        _notifCobroTitulo = $"Recordatorio de pago pendiente ({pago.PeriodoMes})";
-        _notifCobroMensaje = usuario != null
-            ? PagoController.FormatearTextoCobro(
-                "Hola {Nombre}, tu mensualidad de {Periodo} por {Monto} ({Dias}, vence {Vencimiento}) se encuentra {Estado}. Por favor realiza el pago en Pagos o recepcion.",
-                pago,
-                usuario)
-            : $"Estimado/a {nombre}, tu cobro de {pago.PeriodoMes} por {pago.Monto:N0} CRC vence el {pago.FechaVencimiento}.";
-        _mensajeAdminPanel = $"Mensaje cargado para adaptar y enviar a {nombre}.";
+        _notifCobroTitulo = $"Recordatorio de mensualidad Fit.CR ({pago.PeriodoMes})";
+        _mensajeAdminPanel = $"Datos fijos de {nombre} cargados. Adapta o agrega el texto adicional y presiona enviar.";
     }
 
     private void RestablecerPlantillaCobro()
     {
         _pagoNotifObjetivoId = string.Empty;
-        _notifCobroTitulo = "Recordatorio de mensualidad Fit.CR ({Periodo})";
-        _notifCobroMensaje = "Hola {Nombre}, te recordamos que tu mensualidad del periodo {Periodo} por {Monto} ({Dias}, fecha limite: {Vencimiento}) requiere atencion. Puedes cancelar en linea desde Pagos o en recepcion.";
+        _notifCobroTitulo = "Recordatorio de mensualidad Fit.CR";
+        _notifCobroMensaje = "Puedes cancelar en linea desde Pagos o en recepcion.";
         _mensajeAdminPanel = string.Empty;
     }
 

@@ -133,12 +133,18 @@ public class PagoControllerTests
         var env = ctrl.EnviarNotificacionCobroPersonalizada(
             admin,
             [p1.Id, p2!.Id],
-            "Aviso {Periodo}",
-            "Hola {Nombre}, debes {Monto} ({Dias}, limite {Vencimiento}).");
+            "Recordatorio de mensualidad Fit.CR",
+            "Puedes cancelar por SINPE Movil o en recepcion antes de las 6:00 pm.");
 
         Assert.True(env.Exito);
         Assert.Equal(2, env.Enviadas);
-        Assert.Contains(miembro1.Notificaciones, n => n.Titulo == "Aviso 2026-12" && n.Mensaje.Contains("Carlos Mora") && n.Mensaje.Contains($"{p1.Monto:N0} CRC"));
-        Assert.Contains(miembro2.Notificaciones, n => n.Mensaje.Contains("Maria Castro") && n.Mensaje.Contains($"{p2.Monto:N0} CRC"));
+        Assert.Contains(miembro1.Notificaciones, n =>
+            n.Titulo == "Recordatorio de mensualidad Fit.CR" &&
+            n.Mensaje.Contains($"Hola Carlos Mora, te recordamos que tu mensualidad del periodo 2026-12 por {p1.Monto:N0} CRC") &&
+            n.Mensaje.Contains($"fecha limite: {p1.FechaVencimiento}") &&
+            n.Mensaje.Contains("Puedes cancelar por SINPE Movil o en recepcion antes de las 6:00 pm."));
+        Assert.Contains(miembro2.Notificaciones, n =>
+            n.Mensaje.Contains($"Hola Maria Castro, te recordamos que tu mensualidad del periodo 2026-12 por {p2.Monto:N0} CRC") &&
+            n.Mensaje.Contains("Puedes cancelar por SINPE Movil o en recepcion antes de las 6:00 pm."));
     }
 }
