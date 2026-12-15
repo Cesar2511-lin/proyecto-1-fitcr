@@ -62,7 +62,7 @@ El sistema implementa una matriz formal de control de acceso basada en roles (RB
    * Los entrenadores visualizan la cedula enmascarada como `"Dato Protegido"` y trabajan unicamente con las metricas antropometricas necesarias (peso, altura, edad, IMC, % grasa y % musculo).
 
 3. **Panel Ejecutivo, Pagos, Facturacion y Mantenimiento (Administrador):**
-   * **Dashboard Global:** Indicadores consolidados del gimnasio (miembros activos/inactivos/bloqueados, entrenadores, ocupacion de aforo en clases y cobros proximos a vencer).
+   * **Dashboard Global (Consola Ejecutiva Desplegable):** Indicadores consolidados del gimnasio (miembros activos/inactivos/bloqueados, entrenadores, cobros por vencer/vencidos y ocupacion de aforo en clases) con detalle desplegable al hacer clic en cada tarjeta y redaccion/envio de recordatorios personalizados para cobros pendientes o vencidos.
    * **Control de Mensualidades y Facturacion (`Pagos y Facturas`):** Administracion de cobros mensuales, generacion automatica de **notificaciones al menos 5 dias antes del vencimiento**, registro de pago (Sinpe Movil, Tarjeta o Efectivo) y emision de **Factura** con desglose de Subtotal, IVA (13%) y Total imprimible.
    * **Mantenimiento de Cuentas:** Activacion y desactivacion de miembros/entrenadores, y **restablecimiento de contraseñas** que activa el cambio obligatorio al primer inicio de sesion.
    * **Auditoria de Gamificacion y Asistencia:** Identificacion de sedentarismo (*"El Fantasma del Gym"*), Top 10 Visitantes / Top 10 Ausentes filtrables por fecha, historial de visitas y turnos de entrenadores.
@@ -118,7 +118,7 @@ La pantalla de inicio (`Home.razor`) cuenta con un selector **"Acceso rapido de 
 
 ## Modulos Funcionales de la Aplicacion (v2)
 
-* **Panel Principal / Dashboard:** Tarjetas KPI filtrables por rango de fechas (`Desde` / `Hasta`), boton separado **"Marcar Asistencia Ahora (Hora Real)"** conectado a la API publica de hora de Costa Rica (`ObtenerRutinaDelDia` toma automaticamente la rutina correspondiente al dia actual para registrar volumen, duracion y calorias), tonelaje real vs. planificado, dias inactivos, metas y diagnostico preventivo.
+* **Panel Principal / Dashboard:** Para miembros, tarjetas KPI filtrables por rango de fechas (`Desde` / `Hasta`), boton separado **"Marcar Asistencia Ahora (Hora Real)"** conectado a la API publica de hora de Costa Rica (`ObtenerRutinaDelDia` toma automaticamente la rutina correspondiente al dia actual para registrar volumen, duracion y calorias), tonelaje real vs. planificado, dias inactivos, metas y diagnostico preventivo. Para Administracion, **Consola Ejecutiva con 4 tarjetas desplegables al clic** que muestran el detalle completo de miembros, entrenadores, ocupacion en clases y **cobros por vencer/vencidos**, con editor para adaptar titulo/mensaje y enviar notificaciones individuales o masivas (`EnviarNotificacionCobroPersonalizada`).
 * **Gestion de Usuarios / Mi Perfil / Entrenadores:** Control RBAC completo; en **Mi Perfil**, el miembro visualiza su **entrenador asignado actual** (o sala), puede **cambiar de entrenador** notificando al anterior, al nuevo y al propio miembro (`AsignarEntrenadorAUsuario`), e indicar su objetivo deseado, horario preferido, meta y comentarios en un formulario con **advertencias previas** para enviarlo **directamente a un entrenador especifico o de forma Global** a todos los entrenadores (`SolicitarRutinaPersonalizada`); mientras que **cada entrenador configura su disponibilidad** (*Acepta nuevos usuarios* / *Acepta rutinas personalizadas*), su **limite de clientes particulares** (`LimiteClientesParticulares`), su **horario laboral** (`HoraEntradaTrabajo`, `HoraSalidaTrabajo`, `DiasLaborales`) y puede **aceptar o rechazar** solicitudes particulares con motivo (`ResponderSolicitudParticular`).
 * **Rutinas y Ejercicios:** Vista de ultimas 5 rutinas con **activacion automatica de la rutina correspondiente al dia real de la semana** (segun la hora de Costa Rica, permitiendo consultar otras rutinas con el boton **"Ver"**), control de aumentos de carga y registro de entrenamiento real ejecutado para el miembro; mientras que para **Entrenadores** presenta una vista simplificada con dos pestañas (**Rutinas Personales** en 2 pasos con horario `HoraInicio`-`HoraFin`, advertencia solo si choca con una **Clase Grupal** — sin bloquear coincidencias entre rutinas personales de distintos usuarios —, panel global de **Solicitudes Pendientes** con botones **Aceptar / Rechazar**, seguimiento semanal y **trazabilidad de quien creo, modifico o dio seguimiento a cada rutina**, notificando a todos los involucrados, y **Rutinas de Clases Grupales**), sin limitacion por dia ni asignacion.
 * **Clases Grupales y Aforo:** Vista previa obligatoria de la **rutina asignada por el instructor** y del **rango horario completo** antes de confirmar inscripcion. Un mismo entrenador puede actuar como entrenador personal 1 a 1 y tambien impartir clases grupales (`ImparteClasesGrupales`). Al programar o editar una clase grupal, `VerificarConflictosHorario` revisa en vivo si choca con la **jornada laboral del instructor**, con **otra clase grupal** o con **rutinas personalizadas con horario de los usuarios**, mostrando advertencias y exigiendo confirmacion antes de guardar.
@@ -131,7 +131,7 @@ La pantalla de inicio (`Home.razor`) cuenta con un selector **"Acceso rapido de 
 
 ## Pruebas Unitarias y Cobertura
 
-* Proyecto `src/FitCR.Tests/` implementado con **xUnit** y **Coverlet** (**29 pruebas aprobadas**, **88.21% de cobertura** en `FitCR.Core`) sobre todos los controladores, estrategias de rutina, servicio de hora publica, conector de pasarela, politicas de pago y repositorio SQLite (`FitEfRepository`), superando el **80% de cobertura** requerido.
+* Proyecto `src/FitCR.Tests/` implementado con **xUnit** y **Coverlet** (**30 pruebas aprobadas**, **88.17% de cobertura** en `FitCR.Core`) sobre todos los controladores, estrategias de rutina, servicio de hora publica, conector de pasarela, politicas de pago y repositorio SQLite (`FitEfRepository`), superando el **80% de cobertura** requerido.
 
 ---
 
@@ -143,6 +143,5 @@ La pantalla de inicio (`Home.razor`) cuenta con un selector **"Acceso rapido de 
 * `/documentacion/`:
   * `Entregable_1_Planificacion_FitCR.pdf`
   * `Documentacion_Tecnica_FitCR.pdf` (Version 1)
-  * `Documentacion_Tecnica_FitCR_v2.pdf` (Version 2)
   * `Documentacion_Tecnica_FitCR_v2.pdf` (Version 2 con Diagrama ER, arquitectura web, pruebas y manual de ejecucion).
 * `iniciar_fitcr.bat` y `README.md`.

@@ -330,35 +330,239 @@ else if (Sesion.EsAdministrador)
     var clases = ClaseCtrl.ListarClases();
     var pagos = PagoCtrl.ListarPagos();
     var g = DashboardCtrl.CalcularMetricasGlobales(usuarios, entrenadores, clases);
-    var pagosAlerta = pagos.Count(p => p.RequiereAvisoCobro(5));
+    var pagosAlertaList = pagos
+        .Where(p => p.RequiereAvisoCobro(5))
+        .OrderBy(p => p.DiasParaVencimiento)
+        .ToList();
+    var pagosAlerta = pagosAlertaList.Count;
 
     <div class="card">
         <h2>Consola Ejecutiva de Administracion Fit.CR</h2>
-        <p class="muted">Resumen consolidado en tiempo real sobre base de datos relacional SQLite.</p>
+        <p class="muted">Resumen consolidado en tiempo real sobre base de datos relacional SQLite. Haz clic en cualquier tarjeta para desplegar su detalle.</p>
     </div>
 
+    @if (!string.IsNullOrEmpty(_mensajeAdminPanel))
+    {
+        <div class="alert alert-info">@_mensajeAdminPanel</div>
+    }
+
     <div class="kpi-grid">
-        <div class="kpi-card">
+        <div class="kpi-card clickable @(_panelAdminActivo == "miembros" ? "active" : string.Empty)" @onclick='() => TogglePanelAdmin("miembros")'>
             <div class="kpi-title">Miembros Registrados</div>
             <div class="kpi-value">@g.TotalMiembros</div>
             <div class="kpi-sub">Activos: @g.MiembrosActivos | Inactivos: @g.MiembrosInactivos | Bloqueados: @g.MiembrosBloqueados</div>
+            <div class="muted mt-2">@(_panelAdminActivo == "miembros" ? "Ocultar detalle" : "Clic para desplegar detalle")</div>
         </div>
-        <div class="kpi-card green">
+        <div class="kpi-card green clickable @(_panelAdminActivo == "entrenadores" ? "active" : string.Empty)" @onclick='() => TogglePanelAdmin("entrenadores")'>
             <div class="kpi-title">Cuerpo de Entrenadores</div>
             <div class="kpi-value">@g.TotalEntrenadores</div>
             <div class="kpi-sub">Personales: @g.EntrenadoresPersonales | Gimnasio: @g.EntrenadoresGimnasio</div>
+            <div class="muted mt-2">@(_panelAdminActivo == "entrenadores" ? "Ocultar detalle" : "Clic para desplegar detalle")</div>
         </div>
-        <div class="kpi-card amber">
+        <div class="kpi-card amber clickable @(_panelAdminActivo == "cobros" ? "active" : string.Empty)" @onclick='() => TogglePanelAdmin("cobros")'>
             <div class="kpi-title">Cobros por Vencer / Vencidos</div>
             <div class="kpi-value">@pagosAlerta</div>
             <div class="kpi-sub">Ventana de alerta &lt;= 5 dias</div>
+            <div class="muted mt-2">@(_panelAdminActivo == "cobros" ? "Ocultar detalle y avisos" : "Desplegar y enviar avisos")</div>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card clickable @(_panelAdminActivo == "clases" ? "active" : string.Empty)" @onclick='() => TogglePanelAdmin("clases")'>
             <div class="kpi-title">Ocupacion en Clases</div>
             <div class="kpi-value">@g.OcupacionAforoPct%</div>
             <div class="kpi-sub">@g.CuposOcupados / @g.CuposTotales cupos en @g.ClasesProgramadas clases</div>
+            <div class="muted mt-2">@(_panelAdminActivo == "clases" ? "Ocultar detalle" : "Clic para desplegar detalle")</div>
         </div>
     </div>
+
+    @if (_panelAdminActivo == "miembros")
+    {
+        var miembrosFiltrados = string.IsNullOrWhiteSpace(_filtroEstadoAdmin)
+            ? usuarios
+            : usuarios.Where(u => string.Equals(u.Estado, _filtroEstadoAdmin, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        <div class="card">
+            <div class="actions-row" style="justify-content: space-between; margin-bottom: 10px;">
+                <h3 style="margin: 0;">Detalle de Miembros Registrados (@miembrosFiltrados.Count)</h3>
+                <div class="actions-row">
+                    <select @bind="_filtroEstadoAdmin" style="padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px;">
+                        <option value="">Todos los estados (@usuarios.Count)</option>
+                        <option value="Activo">Activos (@g.MiembrosActivos)</option>
+                        <option value="Inactivo">Inactivos (@g.MiembrosInactivos)</option>
+                        <option value="Bloqueado">Bloqueados (@g.MiembrosBloqueados)</option>
+                    </select>
+                    <button class="btn btn-sm btn-primary" @onclick='() => Nav.NavigateTo("/miembros")'>Administrar en Miembros</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>Nombre</th><th>Cedula</th><th>Correo</th><th>Objetivo</th><th>IMC</th><th>Entrenador</th><th>Estado</th><th>Accion</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var u in miembrosFiltrados)
+                        {
+                            var entNombre = entrenadores.Find(e => e.Id == u.EntrenadorAsignadoId)?.NombreCompleto ?? "Sala general";
+                            var badgeClass = u.Estado == "Activo" ? "badge-green" : (u.Estado == "Bloqueado" ? "badge-red" : "badge-amber");
+                            <tr>
+                                <td>@u.NombreCompleto</td>
+                                <td>@u.Cedula</td>
+                                <td>@u.Correo</td>
+                                <td>@u.ObjetivoFitness</td>
+                                <td>@u.IMC</td>
+                                <td>@entNombre</td>
+                                <td><span class="badge @badgeClass">@u.Estado</span></td>
+                                <td><button class="btn btn-sm btn-secondary" @onclick="() => SeleccionarYIr(u.Id)">Ver ficha</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else if (_panelAdminActivo == "entrenadores")
+    {
+        <div class="card">
+            <div class="actions-row" style="justify-content: space-between; margin-bottom: 10px;">
+                <h3 style="margin: 0;">Detalle del Cuerpo de Entrenadores (@entrenadores.Count)</h3>
+                <button class="btn btn-sm btn-primary" @onclick='() => Nav.NavigateTo("/miembros")'>Gestionar Entrenadores</button>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>Entrenador</th><th>Rol / Modalidad</th><th>Especialidad</th><th>Jornada y Dias</th><th>Cupo Particulares</th><th>Disponibilidad</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ent in entrenadores)
+                        {
+                            var asignados = usuarios.Count(u => u.EntrenadorAsignadoId == ent.Id);
+                            <tr>
+                                <td>@ent.NombreCompleto<br /><span class="muted">@ent.Correo</span></td>
+                                <td>@ent.ObtenerDescripcionRol()</td>
+                                <td>@ent.Especialidad</td>
+                                <td>@ent.HoraEntradaTrabajo - @ent.HoraSalidaTrabajo<br /><span class="muted">@ent.DiasLaborales</span></td>
+                                <td>@asignados / @ent.LimiteClientesParticulares</td>
+                                <td>
+                                    <span class="badge @(ent.AceptaNuevosMiembros ? "badge-green" : "badge-amber")">@(ent.AceptaNuevosMiembros ? "Acepta nuevos" : "Sin cupo")</span>
+                                    <span class="badge @(ent.AceptaRutinasPersonalizadas ? "badge-blue" : "badge-red")">@(ent.AceptaRutinasPersonalizadas ? "Acepta rutinas" : "Pausa rutinas")</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+    else if (_panelAdminActivo == "cobros")
+    {
+        <div class="card">
+            <div class="actions-row" style="justify-content: space-between; margin-bottom: 10px;">
+                <div>
+                    <h3 style="margin: 0;">Detalle de Cobros por Vencer o Vencidos (@pagosAlerta)</h3>
+                    <p class="muted" style="margin: 4px 0 0;">Adapta el titulo y mensaje de notificacion para enviarlo a un miembro especifico o a todos los cobros dentro de la ventana de alerta.</p>
+                </div>
+                <button class="btn btn-sm btn-secondary" @onclick='() => Nav.NavigateTo("/pagos")'>Ir a Pagos y Facturas</button>
+            </div>
+
+            <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 14px;">
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label>Destinatario del aviso</label>
+                        <select @bind="_pagoNotifObjetivoId">
+                            <option value="">Todos los cobros por vencer / vencidos (@pagosAlerta)</option>
+                            @foreach (var p in pagosAlertaList)
+                            {
+                                var usr = usuarios.Find(u => u.Id == p.UsuarioId);
+                                <option value="@p.Id">@(usr?.NombreCompleto ?? p.UsuarioId) — @p.PeriodoMes (@p.Monto.ToString("N0") CRC | @p.Estado)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label>Titulo de la notificacion</label>
+                        <input @bind="_notifCobroTitulo" placeholder="Ej. Recordatorio de mensualidad ({Periodo})" />
+                    </div>
+                </div>
+                <div class="form-field">
+                    <label>Mensaje personalizado (variables automaticas opcionales: {Nombre}, {Periodo}, {Monto}, {Vencimiento}, {Dias}, {Estado})</label>
+                    <textarea rows="3" @bind="_notifCobroMensaje"></textarea>
+                </div>
+                <div class="actions-row">
+                    <button class="btn btn-warning" @onclick="() => EnviarNotificacionCobroAdmin(pagosAlertaList)" disabled="@(pagosAlerta == 0)">
+                        @(string.IsNullOrWhiteSpace(_pagoNotifObjetivoId) ? $"Enviar Notificacion a Todos ({pagosAlerta})" : "Enviar Notificacion al Miembro Seleccionado")
+                    </button>
+                    <button class="btn btn-secondary btn-sm" @onclick="RestablecerPlantillaCobro">Restablecer plantilla sugerida</button>
+                </div>
+            </div>
+
+            @if (pagosAlertaList.Count == 0)
+            {
+                <div class="alert alert-success">No hay cobros pendientes ni vencidos dentro de la ventana de 5 dias.</div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>Miembro</th><th>Periodo</th><th>Monto</th><th>Vencimiento</th><th>Situacion</th><th>Estado</th><th>Acciones</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in pagosAlertaList)
+                            {
+                                var usr = usuarios.Find(u => u.Id == p.UsuarioId);
+                                var situacion = p.DiasParaVencimiento < 0
+                                    ? $"Vencido hace {Math.Abs(p.DiasParaVencimiento)} dia(s)"
+                                    : (p.DiasParaVencimiento == 0 ? "Vence hoy" : $"Vence en {p.DiasParaVencimiento} dia(s)");
+                                var badge = p.DiasParaVencimiento < 0 ? "badge-red" : "badge-amber";
+                                <tr>
+                                    <td>@(usr?.NombreCompleto ?? p.UsuarioId)<br /><span class="muted">@(usr?.Correo ?? "-")</span></td>
+                                    <td>@p.PeriodoMes</td>
+                                    <td>@p.Monto.ToString("N0") CRC</td>
+                                    <td>@p.FechaVencimiento</td>
+                                    <td><span class="badge @badge">@situacion</span></td>
+                                    <td>@p.Estado</td>
+                                    <td>
+                                        <div class="actions-row">
+                                            <button class="btn btn-sm btn-primary" @onclick="() => CargarCobroEnEditor(p, usr)">Adaptar</button>
+                                            <button class="btn btn-sm btn-warning" @onclick="() => EnviarNotificacionIndividualCobro(p.Id)">Enviar ahora</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    }
+    else if (_panelAdminActivo == "clases")
+    {
+        <div class="card">
+            <div class="actions-row" style="justify-content: space-between; margin-bottom: 10px;">
+                <h3 style="margin: 0;">Detalle de Ocupacion en Clases Grupales (@clases.Count)</h3>
+                <button class="btn btn-sm btn-primary" @onclick='() => Nav.NavigateTo("/clases")'>Administrar en Clases</button>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>Clase</th><th>Dia y Horario</th><th>Instructor</th><th>Inscritos / Cupo</th><th>Ocupacion</th><th>Estado</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in clases)
+                        {
+                            var inst = entrenadores.Find(e => e.Id == c.EntrenadorId)?.NombreCompleto ?? "Por asignar";
+                            var pct = c.CupoMaximo > 0 ? Math.Round((double)c.Inscritos.Count * 100.0 / c.CupoMaximo, 1) : 0;
+                            <tr>
+                                <td>@c.Nombre<br /><span class="muted">@c.RutinaDescripcion</span></td>
+                                <td>@c.Dia (@c.RangoHorario)</td>
+                                <td>@inst</td>
+                                <td>@c.Inscritos.Count / @c.CupoMaximo</td>
+                                <td>@pct%</td>
+                                <td><span class="badge @(c.HayCupo ? "badge-green" : "badge-red")">@(c.HayCupo ? $"{c.CuposDisponibles} disponibles" : "Llena")</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
 }
 
 @code {
@@ -387,6 +591,13 @@ else if (Sesion.EsAdministrador)
     private DateTime _fechaFin = DateTime.Today;
     private string _mensajePanel = string.Empty;
     private bool _registrandoAsistencia;
+
+    private string _panelAdminActivo = string.Empty;
+    private string _filtroEstadoAdmin = string.Empty;
+    private string _pagoNotifObjetivoId = string.Empty;
+    private string _notifCobroTitulo = "Recordatorio de mensualidad Fit.CR ({Periodo})";
+    private string _notifCobroMensaje = "Hola {Nombre}, te recordamos que tu mensualidad del periodo {Periodo} por {Monto} ({Dias}, fecha limite: {Vencimiento}) requiere atencion. Puedes cancelar en linea desde Pagos o en recepcion.";
+    private string _mensajeAdminPanel = string.Empty;
 
     private void SeleccionarPerfilDemo(ChangeEventArgs e)
     {
@@ -548,6 +759,62 @@ else if (Sesion.EsAdministrador)
             ent.DiasLaborales,
             ent.LimiteClientesParticulares);
         _mensajePanel = msg;
+        Sesion.RefrescarDatos();
+    }
+
+    private void TogglePanelAdmin(string panel)
+    {
+        _panelAdminActivo = _panelAdminActivo == panel ? string.Empty : panel;
+        _mensajeAdminPanel = string.Empty;
+    }
+
+    private void CargarCobroEnEditor(PagoMensualidad pago, UsuarioBasico? usuario)
+    {
+        _pagoNotifObjetivoId = pago.Id;
+        var nombre = usuario?.NombreCompleto ?? pago.UsuarioId;
+        _notifCobroTitulo = $"Recordatorio de pago pendiente ({pago.PeriodoMes})";
+        _notifCobroMensaje = usuario != null
+            ? PagoController.FormatearTextoCobro(
+                "Hola {Nombre}, tu mensualidad de {Periodo} por {Monto} ({Dias}, vence {Vencimiento}) se encuentra {Estado}. Por favor realiza el pago en Pagos o recepcion.",
+                pago,
+                usuario)
+            : $"Estimado/a {nombre}, tu cobro de {pago.PeriodoMes} por {pago.Monto:N0} CRC vence el {pago.FechaVencimiento}.";
+        _mensajeAdminPanel = $"Mensaje cargado para adaptar y enviar a {nombre}.";
+    }
+
+    private void RestablecerPlantillaCobro()
+    {
+        _pagoNotifObjetivoId = string.Empty;
+        _notifCobroTitulo = "Recordatorio de mensualidad Fit.CR ({Periodo})";
+        _notifCobroMensaje = "Hola {Nombre}, te recordamos que tu mensualidad del periodo {Periodo} por {Monto} ({Dias}, fecha limite: {Vencimiento}) requiere atencion. Puedes cancelar en linea desde Pagos o en recepcion.";
+        _mensajeAdminPanel = string.Empty;
+    }
+
+    private void EnviarNotificacionCobroAdmin(List<PagoMensualidad> pagosAlertaList)
+    {
+        var ids = string.IsNullOrWhiteSpace(_pagoNotifObjetivoId)
+            ? pagosAlertaList.Select(p => p.Id).ToList()
+            : [_pagoNotifObjetivoId];
+
+        var (_, msg, _) = PagoCtrl.EnviarNotificacionCobroPersonalizada(
+            Sesion.UsuarioAutenticado,
+            ids,
+            _notifCobroTitulo,
+            _notifCobroMensaje);
+
+        _mensajeAdminPanel = msg;
+        Sesion.RefrescarDatos();
+    }
+
+    private void EnviarNotificacionIndividualCobro(string pagoId)
+    {
+        var (_, msg, _) = PagoCtrl.EnviarNotificacionCobroPersonalizada(
+            Sesion.UsuarioAutenticado,
+            [pagoId],
+            _notifCobroTitulo,
+            _notifCobroMensaje);
+
+        _mensajeAdminPanel = msg;
         Sesion.RefrescarDatos();
     }
 }

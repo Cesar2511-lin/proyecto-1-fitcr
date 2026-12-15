@@ -111,4 +111,34 @@ public class PagoControllerTests
         Assert.True(pagoEfectivo.Exito);
         Assert.Contains("RECIBO-01", pagoEfectivo.Factura!.ReferenciaTransaccion);
     }
+
+    [Fact]
+    public void EnviarNotificacionCobroPersonalizada_SoloAdminYAdaptaMensaje()
+    {
+        var (repo, ctrl) = CrearEscenario();
+        var miembro1 = repo.Usuarios[0];
+        var miembro2 = repo.Usuarios[1];
+        var admin = new Administrador { Id = "ADM-1", Nombre = "Admin" };
+        var entrenador = new EntrenadorPersonal { Id = "ENT-1", Nombre = "Marcos" };
+
+        var (_, _, p1) = ctrl.CrearCobroMensualidad(miembro1.Id, "2026-12", 38000m, DateTime.Today.AddDays(-1));
+        var (_, _, p2) = ctrl.CrearCobroMensualidad(miembro2.Id, "2026-12", 28000m, DateTime.Today.AddDays(3));
+
+        // No administradores ni mensajes vacios son permitidos
+        Assert.False(ctrl.EnviarNotificacionCobroPersonalizada(entrenador, [p1!.Id], "Titulo", "Mensaje").Exito);
+        Assert.False(ctrl.EnviarNotificacionCobroPersonalizada(miembro1, [p1.Id], "Titulo", "Mensaje").Exito);
+        Assert.False(ctrl.EnviarNotificacionCobroPersonalizada(admin, [p1.Id], "   ", "Mensaje").Exito);
+        Assert.False(ctrl.EnviarNotificacionCobroPersonalizada(admin, [p1.Id], "Titulo", "").Exito);
+
+        var env = ctrl.EnviarNotificacionCobroPersonalizada(
+            admin,
+            [p1.Id, p2!.Id],
+            "Aviso {Periodo}",
+            "Hola {Nombre}, debes {Monto} ({Dias}, limite {Vencimiento}).");
+
+        Assert.True(env.Exito);
+        Assert.Equal(2, env.Enviadas);
+        Assert.Contains(miembro1.Notificaciones, n => n.Titulo == "Aviso 2026-12" && n.Mensaje.Contains("Carlos Mora") && n.Mensaje.Contains($"{p1.Monto:N0} CRC"));
+        Assert.Contains(miembro2.Notificaciones, n => n.Mensaje.Contains("Maria Castro") && n.Mensaje.Contains($"{p2.Monto:N0} CRC"));
+    }
 }

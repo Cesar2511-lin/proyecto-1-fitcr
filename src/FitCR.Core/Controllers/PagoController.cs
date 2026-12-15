@@ -308,4 +308,82 @@ public class PagoController
 
         return (true, $"Pago registrado y factura {factura.NumeroFactura} generada correctamente (Ref: {referenciaTransaccion}).", factura);
     }
+
+    /// <summary>
+    /// Permite al administrador enviar notificaciones con titulo y mensaje adaptado a uno o varios miembros con cobros por vencer o vencidos.
+    /// </summary>
+    public (bool Exito, string Mensaje, int Enviadas) EnviarNotificacionCobroPersonalizada(
+        Persona? solicitante,
+        IEnumerable<string> pagoIds,
+        string titulo,
+        string mensajePersonalizado)
+    {
+        if (solicitante is not Administrador)
+        {
+            return (false, "Solo Administracion puede enviar recordatorios de cobro personalizados.", 0);
+        }
+
+        if (string.IsNullOrWhiteSpace(titulo) || string.IsNullOrWhiteSpace(mensajePersonalizado))
+        {
+            return (false, "Debe ingresar un titulo y un mensaje para enviar la notificacion.", 0);
+        }
+
+        var ids = (pagoIds ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (ids.Count == 0)
+        {
+            return (false, "No hay cobros seleccionados para notificar.", 0);
+        }
+
+        var pagos = _repositorio.ObtenerPagos();
+        var usuarios = _repositorio.ObtenerUsuarios();
+        var enviadas = 0;
+
+        foreach (var pagoId in ids)
+        {
+            var pago = pagos.Find(p => p.Id == pagoId);
+            if (pago == null || string.Equals(pago.Estado, "Pagado", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var usuario = usuarios.Find(u => u.Id == pago.UsuarioId);
+            if (usuario == null)
+            {
+                continue;
+            }
+
+            usuario.Notificaciones.Insert(0, new Notificacion
+            {
+                Titulo = FormatearTextoCobro(titulo.Trim(), pago, usuario),
+                Mensaje = FormatearTextoCobro(mensajePersonalizado.Trim(), pago, usuario)
+            });
+            _repositorio.GuardarUsuario(usuario);
+            enviadas++;
+        }
+
+        return enviadas > 0
+            ? (true, $"Se envio correctamente la notificacion personalizada a {enviadas} cobro(s) pendiente(s) o vencido(s).", enviadas)
+            : (false, "No se encontraron cobros pendientes o vencidos validos para notificar.", 0);
+    }
+
+    /// <summary>
+    /// Reemplaza variables dinamicas ({Nombre}, {Periodo}, {Monto}, {Vencimiento}, {Estado}, {Dias}) en la plantilla del administrador.
+    /// </summary>
+    public static string FormatearTextoCobro(string plantilla, PagoMensualidad pago, UsuarioBasico usuario)
+    {
+        var diasTexto = pago.DiasParaVencimiento switch
+        {
+            < 0 => $"{Math.Abs(pago.DiasParaVencimiento)} dia(s) vencido",
+            0 => "vence hoy",
+            _ => $"vence en {pago.DiasParaVencimiento} dia(s)"
+        };
+
+        return (plantilla ?? string.Empty)
+            .Replace("{Nombre}", usuario.NombreCompleto, StringComparison.OrdinalIgnoreCase)
+            .Replace("{Periodo}", pago.PeriodoMes, StringComparison.OrdinalIgnoreCase)
+            .Replace("{Monto}", $"{pago.Monto:N0} CRC", StringComparison.OrdinalIgnoreCase)
+            .Replace("{Vencimiento}", pago.FechaVencimiento, StringComparison.OrdinalIgnoreCase)
+            .Replace("{Estado}", pago.Estado, StringComparison.OrdinalIgnoreCase)
+            .Replace("{Dias}", diasTexto, StringComparison.OrdinalIgnoreCase);
+    }
 }
