@@ -125,14 +125,14 @@ public class PagoControllerTests
         var (_, _, p2) = ctrl.CrearCobroMensualidad(miembro2.Id, "2026-12", 28000m, DateTime.Today.AddDays(3));
 
         // No administradores ni mensajes vacios son permitidos
-        Assert.False(ctrl.EnviarNotificacionCobroPersonalizada(entrenador, [p1!.Id], "Titulo", "Mensaje").Exito);
-        Assert.False(ctrl.EnviarNotificacionCobroPersonalizada(miembro1, [p1.Id], "Titulo", "Mensaje").Exito);
-        Assert.False(ctrl.EnviarNotificacionCobroPersonalizada(admin, [p1.Id], "   ", "Mensaje").Exito);
-        Assert.False(ctrl.EnviarNotificacionCobroPersonalizada(admin, [p1.Id], "Titulo", "").Exito);
+        Assert.False(ctrl.EnviarNotificacionCobroPersonalizada(entrenador, new List<string> { p1!.Id }, "Titulo", "Mensaje").Exito);
+        Assert.False(ctrl.EnviarNotificacionCobroPersonalizada(miembro1, new List<string> { p1.Id }, "Titulo", "Mensaje").Exito);
+        Assert.False(ctrl.EnviarNotificacionCobroPersonalizada(admin, new List<string> { p1.Id }, "   ", "Mensaje").Exito);
+        Assert.False(ctrl.EnviarNotificacionCobroPersonalizada(admin, new List<string> { p1.Id }, "Titulo", "").Exito);
 
         var env = ctrl.EnviarNotificacionCobroPersonalizada(
             admin,
-            [p1.Id, p2!.Id],
+            new List<string> { p1.Id, p2!.Id },
             "Recordatorio de mensualidad Fit.CR",
             "Puedes cancelar por SINPE Movil o en recepcion antes de las 6:00 pm.");
 

@@ -8,7 +8,7 @@ public static class PoliticasPago
     /// <summary>
     /// Titulo oficial del documento de politicas de pago en linea.
     /// </summary>
-    public const string Titulo = "Politicas para Pago en Linea — Fit.CR Centro de Entrenamiento S.A.";
+    public const string Titulo = "Politicas para Pago en Linea - Fit.CR Centro de Entrenamiento S.A.";
 
     /// <summary>
     /// Parrafo introductorio sobre el alcance del servicio tecnologico de pagos de Fit.CR.

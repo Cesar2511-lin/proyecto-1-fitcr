@@ -328,7 +328,7 @@ public class PagoController
             return (false, "Debe ingresar un titulo y un mensaje para enviar la notificacion.", 0);
         }
 
-        var ids = (pagoIds ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var ids = (pagoIds ?? Array.Empty<string>()).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (ids.Count == 0)
         {
             return (false, "No hay cobros seleccionados para notificar.", 0);
@@ -370,17 +370,11 @@ public class PagoController
     }
 
     /// <summary>
-    /// Construye el encabezado fijo e inalterable con los datos reales del miembro y su mensualidad.
+    /// Construye el encabezado fijo con los datos reales del miembro y su mensualidad.
     /// </summary>
     public static string ConstruirEncabezadoFijoCobro(PagoMensualidad pago, UsuarioBasico usuario)
     {
-        var diasTexto = pago.DiasParaVencimiento switch
-        {
-            < 0 => $"{Math.Abs(pago.DiasParaVencimiento)} dia(s) vencido",
-            0 => "vence hoy",
-            _ => $"vence en {pago.DiasParaVencimiento} dia(s)"
-        };
-
+        var diasTexto = ObtenerTextoDias(pago);
         return $"Hola {usuario.NombreCompleto}, te recordamos que tu mensualidad del periodo {pago.PeriodoMes} por {pago.Monto:N0} CRC ({diasTexto}, fecha limite: {pago.FechaVencimiento}) requiere atencion.";
     }
 
@@ -389,12 +383,7 @@ public class PagoController
     /// </summary>
     public static string FormatearTextoCobro(string plantilla, PagoMensualidad pago, UsuarioBasico usuario)
     {
-        var diasTexto = pago.DiasParaVencimiento switch
-        {
-            < 0 => $"{Math.Abs(pago.DiasParaVencimiento)} dia(s) vencido",
-            0 => "vence hoy",
-            _ => $"vence en {pago.DiasParaVencimiento} dia(s)"
-        };
+        var diasTexto = ObtenerTextoDias(pago);
 
         return (plantilla ?? string.Empty)
             .Replace("{Nombre}", usuario.NombreCompleto, StringComparison.OrdinalIgnoreCase)
@@ -403,5 +392,15 @@ public class PagoController
             .Replace("{Vencimiento}", pago.FechaVencimiento, StringComparison.OrdinalIgnoreCase)
             .Replace("{Estado}", pago.Estado, StringComparison.OrdinalIgnoreCase)
             .Replace("{Dias}", diasTexto, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ObtenerTextoDias(PagoMensualidad pago)
+    {
+        return pago.DiasParaVencimiento switch
+        {
+            < 0 => $"{Math.Abs(pago.DiasParaVencimiento)} dia(s) vencido",
+            0 => "vence hoy",
+            _ => $"vence en {pago.DiasParaVencimiento} dia(s)"
+        };
     }
 }

@@ -805,7 +805,7 @@ else if (Sesion.EsAdministrador)
     {
         var ids = string.IsNullOrWhiteSpace(_pagoNotifObjetivoId)
             ? pagosAlertaList.Select(p => p.Id).ToList()
-            : [_pagoNotifObjetivoId];
+            : new List<string> { _pagoNotifObjetivoId };
 
         var (_, msg, _) = PagoCtrl.EnviarNotificacionCobroPersonalizada(
             Sesion.UsuarioAutenticado,
@@ -821,7 +821,7 @@ else if (Sesion.EsAdministrador)
     {
         var (_, msg, _) = PagoCtrl.EnviarNotificacionCobroPersonalizada(
             Sesion.UsuarioAutenticado,
-            [pagoId],
+            new List<string> { pagoId },
             _notifCobroTitulo,
             _notifCobroMensaje);
 
