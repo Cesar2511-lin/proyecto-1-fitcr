@@ -4,6 +4,7 @@
 @inject UsuarioController UsuarioCtrl
 @inject IPasarelaPagos Pasarela
 @inject IJSRuntime JS
+@implements IDisposable
 
 @if (!Sesion.EstaAutenticado)
 {
@@ -21,14 +22,14 @@ else if (Sesion.EsEntrenador)
 else
 {
     var usuarios = UsuarioCtrl.ListarUsuarios();
-    var listaPagos = Sesion.EsAdministrador
-        ? PagoCtrl.ListarPagos()
+    var miembroSeleccionado = Sesion.EsAdministrador ? Sesion.MiembroActivo : null;
+    var listaPagosBase = Sesion.EsAdministrador
+        ? PagoCtrl.ListarPagos(miembroSeleccionado?.Id)
         : PagoCtrl.ListarPagos(Sesion.UsuarioAutenticado?.Id);
 
-    if (!string.IsNullOrWhiteSpace(_filtroEstado) && _filtroEstado != "Todos")
-    {
-        listaPagos = listaPagos.Where(p => string.Equals(p.Estado, _filtroEstado, StringComparison.OrdinalIgnoreCase)).ToList();
-    }
+    var listaPagos = (!string.IsNullOrWhiteSpace(_filtroEstado) && _filtroEstado != "Todos")
+        ? listaPagosBase.Where(p => string.Equals(p.Estado, _filtroEstado, StringComparison.OrdinalIgnoreCase)).ToList()
+        : listaPagosBase;
 
     <div class="card no-print">
         <div class="actions-row" style="justify-content: space-between;">
@@ -36,11 +37,17 @@ else
                 <h2 style="margin-bottom:4px;">@(Sesion.EsAdministrador ? "Control Administrativo de Pagos, Revision y Facturacion" : "Mis Pagos en Linea, Terminos y Facturas")</h2>
                 <span class="muted">
                     @(Sesion.EsAdministrador
-                        ? "Administracion revisa y registra cobros de contado (Efectivo) o comprobantes verificados, envia alertas >= 5 dias antes y emite facturas."
+                        ? (miembroSeleccionado != null
+                            ? $"Mostrando desglose de pagos y cobros para el miembro activo: {miembroSeleccionado.NombreCompleto} ({miembroSeleccionado.Cedula})."
+                            : "Vista general de todos los miembros. Selecciona un 'Miembro activo' arriba para ver su desglose individual.")
                         : "Seleccione su deuda pendiente, elija el metodo digital, lea y acepte las Politicas para Pago en Linea de Fit.CR antes de formalizar. Los pagos en efectivo se gestionan unicamente en recepcion.")
                 </span>
             </div>
             <div class="actions-row">
+                @if (miembroSeleccionado != null)
+                {
+                    <button class="btn btn-secondary btn-sm" @onclick="() => Sesion.SeleccionarMiembro(null)">Ver todos los miembros</button>
+                }
                 <select @bind="_filtroEstado" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px;">
                     <option value="Todos">Todos los estados</option>
                     <option value="Pendiente">Pendiente</option>
@@ -58,6 +65,80 @@ else
             <div class="alert @(_exito ? "alert-success" : "alert-error") mt-2">@_mensaje</div>
         }
     </div>
+
+    @if (miembroSeleccionado != null)
+    {
+        var pagosRealizadosUsuario = listaPagosBase
+            .Where(p => string.Equals(p.Estado, "Pagado", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var cobrosPendientesUsuario = listaPagosBase
+            .Where(p => !string.Equals(p.Estado, "Pagado", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var totalPagadoUsuario = pagosRealizadosUsuario.Sum(p => p.Monto);
+        var (subPagado, ivaPagado, _) = PagoController.CalcularDesgloseIva(totalPagadoUsuario);
+        var totalPendienteUsuario = cobrosPendientesUsuario.Sum(p => p.Monto);
+
+        <div class="card no-print">
+            <h3 style="margin-bottom:8px;">Desglose de Pagos Realizados: @miembroSeleccionado.NombreCompleto (@miembroSeleccionado.Cedula)</h3>
+            <div class="kpi-grid" style="margin-bottom:12px;">
+                <div class="kpi-card green">
+                    <div class="kpi-title">Total Pagado</div>
+                    <div class="kpi-value">@totalPagadoUsuario.ToString("N0") CRC</div>
+                    <div class="kpi-sub">Subtotal: @subPagado.ToString("N0") | IVA 13%: @ivaPagado.ToString("N0")</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">Pagos Realizados</div>
+                    <div class="kpi-value">@pagosRealizadosUsuario.Count</div>
+                    <div class="kpi-sub">Facturas emitidas: @PagoCtrl.ListarFacturas(miembroSeleccionado.Id).Count</div>
+                </div>
+                <div class="kpi-card @(totalPendienteUsuario > 0 ? "amber" : "green")">
+                    <div class="kpi-title">Saldo Pendiente / Vencido</div>
+                    <div class="kpi-value">@totalPendienteUsuario.ToString("N0") CRC</div>
+                    <div class="kpi-sub">Cobros por cancelar: @cobrosPendientesUsuario.Count</div>
+                </div>
+            </div>
+            @if (pagosRealizadosUsuario.Count == 0)
+            {
+                <div class="alert alert-info">Este miembro aun no registra mensualidades pagadas.</div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>Documento</th><th>Periodo</th><th>Fecha de Pago</th><th>Metodo</th><th>Referencia</th><th>Subtotal</th><th>IVA (13%)</th><th>Total Pagado</th><th>Factura</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var pr in pagosRealizadosUsuario.OrderByDescending(x => x.FechaPago ?? x.FechaVencimiento))
+                            {
+                                var (sub, iva, tot) = PagoController.CalcularDesgloseIva(pr.Monto);
+                                <tr>
+                                    <td>@pr.Id</td>
+                                    <td>@pr.PeriodoMes</td>
+                                    <td>@(string.IsNullOrWhiteSpace(pr.FechaPago) ? pr.FechaVencimiento : pr.FechaPago)</td>
+                                    <td>@pr.MetodoPago</td>
+                                    <td>@(string.IsNullOrWhiteSpace(pr.ReferenciaTransaccion) ? "-" : pr.ReferenciaTransaccion)</td>
+                                    <td>@sub.ToString("N2")</td>
+                                    <td>@iva.ToString("N2")</td>
+                                    <td><strong>@tot.ToString("N2") CRC</strong></td>
+                                    <td>
+                                        @if (!string.IsNullOrWhiteSpace(pr.FacturaId))
+                                        {
+                                            <button class="btn btn-primary btn-sm" @onclick="() => VerFactura(pr.FacturaId)">Ver Factura</button>
+                                        }
+                                        else
+                                        {
+                                            <span class="muted">Sin factura</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    }
 
     @if (_facturaActiva != null)
     {
@@ -297,10 +378,14 @@ else
 
     <div class="grid-2 no-print">
         <div class="card">
-            <h3>@(Sesion.EsAdministrador ? $"Mensualidades ({listaPagos.Count})" : $"Historial Completo de Mensualidades y Facturas ({listaPagos.Count})")</h3>
+            <h3>
+                @(Sesion.EsAdministrador
+                    ? (miembroSeleccionado != null ? $"Movimientos de {miembroSeleccionado.NombreCompleto} ({listaPagos.Count})" : $"Mensualidades ({listaPagos.Count})")
+                    : $"Historial Completo de Mensualidades y Facturas ({listaPagos.Count})")
+            </h3>
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Miembro</th><th>Periodo</th><th>Monto</th><th>Vencimiento</th><th>Estado</th><th>Accion</th></tr></thead>
+                    <thead><tr><th>Miembro</th><th>Periodo</th><th>Monto</th><th>Metodo / Ref</th><th>Vencimiento / Pago</th><th>Estado</th><th>Accion</th></tr></thead>
                     <tbody>
                         @foreach (var p in listaPagos)
                         {
@@ -309,7 +394,14 @@ else
                                 <td>@nom</td>
                                 <td>@p.PeriodoMes</td>
                                 <td>@p.Monto.ToString("N0") CRC</td>
-                                <td>@p.FechaVencimiento (@p.DiasParaVencimiento d)</td>
+                                <td>
+                                    @p.MetodoPago
+                                    @if (!string.IsNullOrWhiteSpace(p.ReferenciaTransaccion))
+                                    {
+                                        <br /><span class="muted">@p.ReferenciaTransaccion</span>
+                                    }
+                                </td>
+                                <td>@(p.Estado == "Pagado" && !string.IsNullOrWhiteSpace(p.FechaPago) ? $"Pagado: {p.FechaPago}" : $"{p.FechaVencimiento} ({p.DiasParaVencimiento} d)")</td>
                                 <td>
                                     <span class="badge @(p.Estado == "Pagado" ? "badge-green" : (p.Estado == "Vencido" ? "badge-red" : "badge-amber"))">
                                         @p.Estado
@@ -389,11 +481,37 @@ else
 
     protected override void OnInitialized()
     {
-        var primero = UsuarioCtrl.ListarUsuarios().FirstOrDefault();
-        if (primero != null)
+        Sesion.OnCambioEstado += ManejarCambioEstado;
+        SincronizarMiembroCobro();
+    }
+
+    private void ManejarCambioEstado()
+    {
+        SincronizarMiembroCobro();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void SincronizarMiembroCobro()
+    {
+        if (Sesion.MiembroActivo != null)
         {
-            _usuarioCobroId = primero.Id;
+            _usuarioCobroId = Sesion.MiembroActivo.Id;
+            return;
         }
+
+        if (string.IsNullOrWhiteSpace(_usuarioCobroId))
+        {
+            var primero = UsuarioCtrl.ListarUsuarios().FirstOrDefault();
+            if (primero != null)
+            {
+                _usuarioCobroId = primero.Id;
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Sesion.OnCambioEstado -= ManejarCambioEstado;
     }
 
     private void EjecutarAlertas5Dias()
