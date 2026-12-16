@@ -1,6 +1,7 @@
 @page "/notificaciones"
 @inject SesionFitService Sesion
 @inject UsuarioController UsuarioCtrl
+@implements IDisposable
 
 @if (!Sesion.EstaAutenticado)
 {
@@ -17,7 +18,8 @@ else
         UsuarioBasico ub => Sesion.EsEntrenador
             ? ub.Notificaciones
                 .Where(n => !n.Titulo.StartsWith("Aviso de cobro", StringComparison.OrdinalIgnoreCase) &&
-                            !n.Titulo.StartsWith("Factura Generada", StringComparison.OrdinalIgnoreCase))
+                            !n.Titulo.StartsWith("Factura Generada", StringComparison.OrdinalIgnoreCase) &&
+                            !n.Titulo.StartsWith("Recordatorio de", StringComparison.OrdinalIgnoreCase))
                 .ToList()
             : ub.Notificaciones,
         Entrenador ent => ent.Notificaciones,
@@ -105,5 +107,20 @@ else
         var cant = UsuarioCtrl.EliminarNotificacionesLeidas(propietario);
         _mensaje = cant > 0 ? $"Se eliminaron {cant} notificaciones leidas." : "No habia notificaciones leidas para eliminar.";
         Sesion.RefrescarDatos();
+    }
+
+    protected override void OnInitialized()
+    {
+        Sesion.OnCambioEstado += ManejarCambioEstado;
+    }
+
+    private void ManejarCambioEstado()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Sesion.OnCambioEstado -= ManejarCambioEstado;
     }
 }

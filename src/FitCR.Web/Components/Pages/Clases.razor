@@ -2,6 +2,7 @@
 @inject SesionFitService Sesion
 @inject ClaseController ClaseCtrl
 @inject UsuarioController UsuarioCtrl
+@implements IDisposable
 
 @if (!Sesion.EstaAutenticado)
 {
@@ -185,6 +186,7 @@ else
 
     protected override void OnInitialized()
     {
+        Sesion.OnCambioEstado += ManejarCambioEstado;
         if (Sesion.UsuarioAutenticado is Entrenador ent && ent.PuedeProgramarClasesGrupales())
         {
             _entrenadorClaseId = ent.Id;
@@ -261,5 +263,15 @@ else
             _clasePreview = clase;
         }
         Sesion.RefrescarDatos();
+    }
+
+    private void ManejarCambioEstado()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Sesion.OnCambioEstado -= ManejarCambioEstado;
     }
 }

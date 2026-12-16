@@ -1,6 +1,7 @@
 @page "/miembros"
 @inject SesionFitService Sesion
 @inject UsuarioController UsuarioCtrl
+@implements IDisposable
 
 @if (!Sesion.EstaAutenticado)
 {
@@ -415,11 +416,23 @@ else
 
     protected override void OnInitialized()
     {
+        Sesion.OnCambioEstado += ManejarCambioEstado;
+        SincronizarMiembro();
+    }
+
+    private void ManejarCambioEstado()
+    {
+        SincronizarMiembro();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void SincronizarMiembro()
+    {
         if (Sesion.UsuarioAutenticado is UsuarioBasico m)
         {
             CargarCampos(m);
         }
-        else if (Sesion.MiembroActivo != null)
+        else if (Sesion.MiembroActivo != null && Sesion.MiembroActivo.Id != _idEdicion)
         {
             CargarCampos(Sesion.MiembroActivo);
         }
@@ -661,5 +674,10 @@ else
             _frecuenciaMeta,
             _observaciones);
         Sesion.RefrescarDatos();
+    }
+
+    public void Dispose()
+    {
+        Sesion.OnCambioEstado -= ManejarCambioEstado;
     }
 }

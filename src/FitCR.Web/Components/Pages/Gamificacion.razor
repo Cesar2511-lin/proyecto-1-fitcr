@@ -2,6 +2,7 @@
 @inject SesionFitService Sesion
 @inject UsuarioController UsuarioCtrl
 @inject GamificacionController GamificacionCtrl
+@implements IDisposable
 
 @if (!Sesion.EstaAutenticado)
 {
@@ -105,5 +106,20 @@ else
         GamificacionCtrl.EvaluarInsigniasMenorAsistenciaGlobal(usuarios);
         _mensaje = "Evaluacion global completada para el Top 10 de menor asistencia.";
         Sesion.RefrescarDatos();
+    }
+
+    protected override void OnInitialized()
+    {
+        Sesion.OnCambioEstado += ManejarCambioEstado;
+    }
+
+    private void ManejarCambioEstado()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Sesion.OnCambioEstado -= ManejarCambioEstado;
     }
 }
