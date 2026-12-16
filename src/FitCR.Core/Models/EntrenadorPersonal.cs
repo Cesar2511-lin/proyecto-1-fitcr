@@ -5,8 +5,11 @@ namespace FitCR.Models;
 /// </summary>
 public class EntrenadorPersonal : Entrenador
 {
+    /// <summary>Tarifa por hora de sesion particular en colones.</summary>
     public decimal TarifaHora { get; set; } = 15000;
+    /// <summary>Indica si el entrenador personal tambien imparte clases grupales.</summary>
     public bool ImparteClasesGrupales { get; set; } = true;
+    /// <summary>Lista de identificadores de miembros asignados.</summary>
     public List<string> ClientesAsignadosIds { get; set; } = new();
 
     /// <summary>Inicializa una instancia de EntrenadorPersonal.</summary>

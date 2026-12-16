@@ -12,10 +12,14 @@ public class SesionFitService
     private readonly GamificacionController _gamificacionCtrl;
     private readonly PagoController _pagoCtrl;
 
+    /// <summary>Usuario que inicio sesion actualmente en la aplicacion web.</summary>
     public Persona? UsuarioAutenticado { get; private set; }
+    /// <summary>Miembro seleccionado para monitoreo o operacion en el panel.</summary>
     public UsuarioBasico? MiembroActivo { get; private set; }
+    /// <summary>Cuenta temporal que debe actualizar su clave antes de entrar.</summary>
     public Persona? UsuarioPendienteCambioClave { get; private set; }
 
+    /// <summary>Evento disparado cuando cambia el usuario autenticado, el miembro activo o los datos mostrados.</summary>
     public event Action? OnCambioEstado;
 
     /// <summary>
@@ -31,11 +35,17 @@ public class SesionFitService
         _pagoCtrl = pagoCtrl;
     }
 
+    /// <summary>Indica si hay una sesion iniciada.</summary>
     public bool EstaAutenticado => UsuarioAutenticado != null;
+    /// <summary>Indica si el usuario autenticado tiene rol de administrador.</summary>
     public bool EsAdministrador => UsuarioAutenticado is Administrador;
+    /// <summary>Indica si el usuario autenticado es entrenador.</summary>
     public bool EsEntrenador => UsuarioAutenticado is Entrenador;
+    /// <summary>Indica si el usuario autenticado es entrenador personal.</summary>
     public bool EsEntrenadorPersonal => UsuarioAutenticado is EntrenadorPersonal;
+    /// <summary>Indica si el usuario autenticado es entrenador de gimnasio.</summary>
     public bool EsEntrenadorGimnasio => UsuarioAutenticado is EntrenadorGimnasio;
+    /// <summary>Indica si el usuario autenticado es miembro regular.</summary>
     public bool EsMiembro => UsuarioAutenticado is UsuarioBasico;
 
     /// <summary>

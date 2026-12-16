@@ -12,6 +12,7 @@ public class FitEfRepository : IFitRepository
     private static readonly object SyncLock = new();
     private readonly DbContextOptions<FitDbContext> _options;
 
+    /// <summary>Ruta del archivo SQLite o modo en memoria utilizado por el repositorio.</summary>
     public string RutaBaseDatos { get; }
 
     /// <summary>

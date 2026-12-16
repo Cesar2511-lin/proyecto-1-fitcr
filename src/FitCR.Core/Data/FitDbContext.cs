@@ -18,22 +18,38 @@ public class FitDbContext : DbContext
     {
     }
 
+    /// <summary>Conjunto de miembros regulares registrados.</summary>
     public DbSet<UsuarioBasico> UsuariosBasicos => Set<UsuarioBasico>();
+    /// <summary>Conjunto base de entrenadores (personales y de gimnasio).</summary>
     public DbSet<Entrenador> Entrenadores => Set<Entrenador>();
+    /// <summary>Conjunto de entrenadores personales.</summary>
     public DbSet<EntrenadorPersonal> EntrenadoresPersonales => Set<EntrenadorPersonal>();
+    /// <summary>Conjunto de entrenadores de gimnasio.</summary>
     public DbSet<EntrenadorGimnasio> EntrenadoresGimnasio => Set<EntrenadorGimnasio>();
+    /// <summary>Conjunto de administradores del sistema.</summary>
     public DbSet<Administrador> Administradores => Set<Administrador>();
+    /// <summary>Conjunto de rutinas de entrenamiento.</summary>
     public DbSet<Rutina> Rutinas => Set<Rutina>();
+    /// <summary>Conjunto de ejercicios incluidos en rutinas.</summary>
     public DbSet<Ejercicio> Ejercicios => Set<Ejercicio>();
+    /// <summary>Conjunto de asistencias registradas.</summary>
     public DbSet<Asistencia> Asistencias => Set<Asistencia>();
+    /// <summary>Conjunto de mediciones antropometricas.</summary>
     public DbSet<Medicion> Mediciones => Set<Medicion>();
+    /// <summary>Conjunto de insignias obtenidas por los miembros.</summary>
     public DbSet<Insignia> Insignias => Set<Insignia>();
+    /// <summary>Conjunto de notificaciones dirigidas a miembros y entrenadores.</summary>
     public DbSet<Notificacion> Notificaciones => Set<Notificacion>();
+    /// <summary>Conjunto de clases grupales programadas.</summary>
     public DbSet<ClaseGrupal> ClasesGrupales => Set<ClaseGrupal>();
+    /// <summary>Conjunto de inscripciones N:M entre miembros y clases grupales.</summary>
     public DbSet<InscripcionClase> InscripcionesClases => Set<InscripcionClase>();
+    /// <summary>Conjunto de cobros de mensualidad.</summary>
     public DbSet<PagoMensualidad> PagosMensualidad => Set<PagoMensualidad>();
+    /// <summary>Conjunto de facturas electronicas emitidas.</summary>
     public DbSet<Factura> Facturas => Set<Factura>();
 
+    /// <summary>Configura el mapeo de tablas, claves, relaciones y herencia TPH en SQLite.</summary>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var listaStringConverter = new ValueConverter<List<string>, string>(

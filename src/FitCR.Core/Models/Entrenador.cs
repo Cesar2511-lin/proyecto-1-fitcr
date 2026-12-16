@@ -7,14 +7,23 @@ namespace FitCR.Models;
 /// </summary>
 public abstract class Entrenador : Persona
 {
+    /// <summary>Especialidad tecnica principal del entrenador.</summary>
     public string Especialidad { get; set; } = string.Empty;
+    /// <summary>Indica si recibe nuevos miembros particulares asignados.</summary>
     public bool AceptaNuevosMiembros { get; set; } = true;
+    /// <summary>Indica si recibe solicitudes de rutinas personalizadas.</summary>
     public bool AceptaRutinasPersonalizadas { get; set; } = true;
+    /// <summary>Limite maximo de clientes particulares que desea atender.</summary>
     public int LimiteClientesParticulares { get; set; } = 10;
+    /// <summary>Hora de inicio de su jornada laboral (HH:mm).</summary>
     public string HoraEntradaTrabajo { get; set; } = "06:00";
+    /// <summary>Hora de salida de su jornada laboral (HH:mm).</summary>
     public string HoraSalidaTrabajo { get; set; } = "21:00";
+    /// <summary>Dias de la semana que labora separados por coma.</summary>
     public string DiasLaborales { get; set; } = "Lunes,Martes,Miercoles,Jueves,Viernes,Sabado";
+    /// <summary>Lista de certificaciones del entrenador.</summary>
     public List<string> Certificaciones { get; set; } = new();
+    /// <summary>Bandeja de notificaciones tecnicas y operativas del entrenador.</summary>
     public List<Notificacion> Notificaciones { get; set; } = new();
 
     /// <summary>Describe si el entrenador acepta actualmente nuevos clientes asignados, su limite y horario.</summary>

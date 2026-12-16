@@ -5,7 +5,9 @@ namespace FitCR.Models;
 /// </summary>
 public class EntrenadorGimnasio : Entrenador
 {
+    /// <summary>Turno asignado en planta (Matutino, Vespertino o Nocturno).</summary>
     public string Turno { get; set; } = "Matutino";
+    /// <summary>Identificadores de clases grupales impartidas.</summary>
     public List<string> ClasesImpartidasIds { get; set; } = new();
 
     /// <summary>Inicializa una instancia de EntrenadorGimnasio.</summary>

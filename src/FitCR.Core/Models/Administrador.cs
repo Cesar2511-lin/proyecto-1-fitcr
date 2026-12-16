@@ -6,8 +6,10 @@ namespace FitCR.Models;
 /// </summary>
 public class Administrador : Persona
 {
+    /// <summary>Departamento o area asignada al administrador.</summary>
     public string Departamento { get; set; } = "Administracion General";
 
+    /// <summary>Inicializa una cuenta de administrador activa.</summary>
     public Administrador()
     {
         Rol = "Administrador";

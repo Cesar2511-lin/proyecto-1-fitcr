@@ -8,12 +8,19 @@ namespace FitCR.Strategies;
 /// </summary>
 public abstract class EstrategiaRutinaBase : IEstrategiaRutina
 {
+    /// <summary>Nombre del objetivo fisico que representa la estrategia.</summary>
     public abstract string NombreObjetivo { get; }
+    /// <summary>Cantidad base de series sugeridas por ejercicio.</summary>
     protected abstract int SeriesBase { get; }
+    /// <summary>Cantidad base de repeticiones sugeridas por serie.</summary>
     protected abstract int RepeticionesBase { get; }
+    /// <summary>Tiempo de descanso base en segundos entre series.</summary>
     protected abstract int DescansoSegundos { get; }
+    /// <summary>Duracion estimada de la sesion en minutos.</summary>
     protected abstract int DuracionMinutos { get; }
+    /// <summary>Factor de carga calculado respecto al peso corporal del miembro.</summary>
     protected abstract double FactorCargaSobrePeso { get; }
+    /// <summary>Lista base de ejercicios, multiplicador de carga y calorias estimadas.</summary>
     protected abstract (string Nombre, double Multiplicador, int Calorias)[] EjerciciosPlantilla { get; }
 
     /// <summary>

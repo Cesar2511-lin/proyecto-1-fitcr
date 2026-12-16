@@ -5,13 +5,20 @@ namespace FitCR.Strategies;
 /// </summary>
 public class EstrategiaFuerza : EstrategiaRutinaBase
 {
+    /// <inheritdoc />
     public override string NombreObjetivo => "Fuerza";
+    /// <inheritdoc />
     protected override int SeriesBase => 5;
+    /// <inheritdoc />
     protected override int RepeticionesBase => 5;
+    /// <inheritdoc />
     protected override int DescansoSegundos => 150;
+    /// <inheritdoc />
     protected override int DuracionMinutos => 70;
+    /// <inheritdoc />
     protected override double FactorCargaSobrePeso => 0.75;
 
+    /// <inheritdoc />
     protected override (string Nombre, double Multiplicador, int Calorias)[] EjerciciosPlantilla =>
     [
         ("Sentadilla trasera pesada", 1.15, 95),
