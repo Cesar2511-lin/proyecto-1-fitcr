@@ -53,7 +53,7 @@ else if (Sesion.UsuarioAutenticado is UsuarioBasico miembro)
                         var lleno = entOpt is EntrenadorPersonal ep && ep.LimiteClientesParticulares > 0 && ep.ClientesAsignadosIds.Count >= ep.LimiteClientesParticulares;
                         var bloqueadoNuevo = (!entOpt.AceptaNuevosMiembros || lleno) && entOpt.Id != miembro.EntrenadorAsignadoId;
                         <option value="@entOpt.Id" disabled="@bloqueadoNuevo">
-                            @entOpt.NombreCompleto (@entOpt.Rol) — @(bloqueadoNuevo ? "Sin cupo disponible" : $"Disponible (Lim: {entOpt.LimiteClientesParticulares})")
+                            @entOpt.NombreCompleto (@entOpt.Rol) - @(bloqueadoNuevo ? "Sin cupo disponible" : $"Disponible (Lim: {entOpt.LimiteClientesParticulares})")
                         </option>
                     }
                 </select>
@@ -95,7 +95,7 @@ else if (Sesion.UsuarioAutenticado is UsuarioBasico miembro)
                         @foreach (var entOpt in entrenadoresActivos)
                         {
                             <option value="@entOpt.Id" disabled="@(!entOpt.AceptaRutinasPersonalizadas)">
-                                @entOpt.NombreCompleto — @(entOpt.AceptaRutinasPersonalizadas ? "Acepta rutinas" : "No recibe rutinas")
+                                @entOpt.NombreCompleto - @(entOpt.AceptaRutinasPersonalizadas ? "Acepta rutinas" : "No recibe rutinas")
                             </option>
                         }
                     </select>

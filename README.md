@@ -131,7 +131,7 @@ La pantalla de inicio (`Home.razor`) cuenta con un selector **"Acceso rapido de 
 
 ## Pruebas Unitarias y Cobertura
 
-* Proyecto `src/FitCR.Tests/` implementado con **xUnit** y **Coverlet** (**30 pruebas aprobadas**, **88.19% de cobertura** en `FitCR.Core`) sobre todos los controladores, estrategias de rutina, servicio de hora publica, conector de pasarela, politicas de pago y repositorio SQLite (`FitEfRepository`), superando el **80% de cobertura** requerido.
+* Proyecto `src/FitCR.Tests/` implementado con **xUnit** y **Coverlet** (**30 pruebas aprobadas**, **88.21% de cobertura** en `FitCR.Core`) sobre todos los controladores, estrategias de rutina, servicio de hora publica, conector de pasarela, politicas de pago y repositorio SQLite (`FitEfRepository`), superando el **80% de cobertura** requerido.
 
 ---
 

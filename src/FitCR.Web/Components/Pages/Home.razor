@@ -472,7 +472,7 @@ else if (Sesion.EsAdministrador)
                             @foreach (var p in pagosAlertaList)
                             {
                                 var usr = usuarios.Find(u => u.Id == p.UsuarioId);
-                                <option value="@p.Id">@(usr?.NombreCompleto ?? p.UsuarioId) — @p.PeriodoMes (@p.Monto.ToString("N0") CRC | @p.Estado)</option>
+                                <option value="@p.Id">@(usr?.NombreCompleto ?? p.UsuarioId) - @p.PeriodoMes (@p.Monto.ToString("N0") CRC | @p.Estado)</option>
                             }
                         </select>
                     </div>

@@ -138,7 +138,7 @@ else if (Sesion.EsEntrenador || Sesion.EsAdministrador)
         {
             <div class="card" style="border-left: 5px solid #f59e0b;">
                 <div class="actions-row" style="justify-content: space-between;">
-                    <h3 style="margin:0;">Solicitudes de Clases / Rutinas Particulares (@solicitudesPendientes.Count) — Visibles para Todos</h3>
+                    <h3 style="margin:0;">Solicitudes de Clases / Rutinas Particulares (@solicitudesPendientes.Count) - Visibles para Todos</h3>
                     <input placeholder="Motivo si rechaza (opcional)" @bind="_motivoRechazoSolicitud" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; width:240px;" />
                 </div>
                 <div class="table-wrap mt-2">
@@ -270,7 +270,7 @@ else if (Sesion.EsEntrenador || Sesion.EsAdministrador)
                         <ul>
                             @foreach (var s in ultimasSesiones)
                             {
-                                <li><strong>@s.Fecha @s.HoraIngreso</strong>: @(string.IsNullOrWhiteSpace(s.RutinaNombre) ? "Entrenamiento" : s.RutinaNombre) — @s.VolumenLevantadoKg.ToString("N0") kg (@s.MinutosEntrenamiento min)</li>
+                                <li><strong>@s.Fecha @s.HoraIngreso</strong>: @(string.IsNullOrWhiteSpace(s.RutinaNombre) ? "Entrenamiento" : s.RutinaNombre) - @s.VolumenLevantadoKg.ToString("N0") kg (@s.MinutosEntrenamiento min)</li>
                             }
                         </ul>
                     }
@@ -416,7 +416,7 @@ else if (Sesion.MiembroActivo != null)
                             @foreach (var entOpt in entrenadoresActivos)
                             {
                                 <option value="@entOpt.Id" disabled="@(!entOpt.AceptaRutinasPersonalizadas)">
-                                    @entOpt.NombreCompleto — @(entOpt.AceptaRutinasPersonalizadas ? "Acepta rutinas" : "No recibe rutinas")
+                                    @entOpt.NombreCompleto - @(entOpt.AceptaRutinasPersonalizadas ? "Acepta rutinas" : "No recibe rutinas")
                                 </option>
                             }
                         </select>

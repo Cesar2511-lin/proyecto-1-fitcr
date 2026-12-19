@@ -216,7 +216,7 @@ else
             </div>
 
             <p class="muted mt-2" style="font-size:0.8rem; border-top:1px solid #e2e8f0; padding-top:8px;">
-                Autorizado mediante resolucion vigente del Ministerio de Hacienda de Costa Rica (Anexo Tecnico Comprobantes Electronicos v4.4 / TRIBU-CR) — Representacion grafica.
+                Autorizado mediante resolucion vigente del Ministerio de Hacienda de Costa Rica (Anexo Tecnico Comprobantes Electronicos v4.4 / TRIBU-CR) - Representacion grafica.
             </p>
 
             <div class="actions-row no-print mt-2">
@@ -238,7 +238,7 @@ else
             <div style="display:flex; flex-direction:column; gap:8px;">
                 <label class="actions-row" style="cursor:pointer;">
                     <input type="radio" name="formaPagoMiembro" checked="@(_metodoPago == "Tarjeta")" @onchange='() => SeleccionarMetodoMiembro("Tarjeta")' />
-                    <span><strong>Tarjeta de Credito o Debito</strong> (Conexion segura mediante pasarela bancaria externa — sin guardar tarjetas ni CVV en Fit.CR)</span>
+                    <span><strong>Tarjeta de Credito o Debito</strong> (Conexion segura mediante pasarela bancaria externa, sin guardar tarjetas ni CVV en Fit.CR)</span>
                 </label>
                 <label class="actions-row" style="cursor:pointer;">
                     <input type="radio" name="formaPagoMiembro" checked="@(_metodoPago == "Transferencia")" @onchange='() => SeleccionarMetodoMiembro("Transferencia")' />
@@ -274,7 +274,7 @@ else
                                     <td>
                                         <input type="radio" name="deudaSeleccionada" checked="@seleccionada" @onchange="() => AbrirCheckout(p)" />
                                     </td>
-                                    <td>Mensualidad Fit.CR — Periodo @p.PeriodoMes</td>
+                                    <td>Mensualidad Fit.CR - Periodo @p.PeriodoMes</td>
                                     <td>@p.Id</td>
                                     <td>@p.FechaVencimiento (@p.DiasParaVencimiento d)</td>
                                     <td><span class="badge @(p.Estado == "Vencido" ? "badge-red" : "badge-amber")">@p.Estado</span></td>
